@@ -1,0 +1,153 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Reconiq · Meridian Bank</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#172941;font:14px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;font-variant-numeric:tabular-nums}aside{background:#102339;color:#c7d3df;position:fixed;inset:0 auto 0 0;width:218px;padding:24px 14px;overflow:auto}strong{font-size:24px;color:white;letter-spacing:-1px}strong:before{content:'◈';color:#50dfcc;margin:0 10px;font-size:30px}aside small{display:block;margin:30px 12px 9px;color:#94a9be;font-size:10px;letter-spacing:1.6px}button,input,select{font:inherit;border:1px solid #d6dfe8;border-radius:8px;background:white;padding:9px 14px;color:inherit}button,select,tr[onclick]{cursor:pointer}button:hover,tr[onclick]:hover{background:#edf5f7}aside button{display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;margin:4px 0;text-align:left}aside button:hover,aside .on{background:#244357;color:#68ead6}aside svg{width:18px;height:18px}main{margin-left:218px}header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:15px 4%;background:white;border-bottom:1px solid #dfe6ec}article{padding:30px 4%;max-width:1500px;margin:auto}h1{font-size:28px;letter-spacing:-.9px;margin:0}h2{font-size:17px;margin:0 0 14px}p{margin:5px 0;color:#627189}small{color:#65758a}.box{background:white;border:1px solid #dee5ed;border-radius:13px;padding:21px;margin-top:20px;overflow:auto;box-shadow:0 2px 3px #19355504}.grid,.stats{display:grid;grid-template-columns:1.45fr 1fr;gap:18px;min-width:0}.stats{grid-template-columns:repeat(4,1fr)}.stats b{display:block;font-size:27px;letter-spacing:-.8px;margin:6px 0}.primary{background:#086d65;color:white;border-color:transparent}.primary:hover{background:#055a53}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap;font-size:13px}td,th{border-bottom:1px solid #e9edf1;padding:13px 10px}th{background:#f6f8fa;font-size:12px;color:#59697e}td:first-child{color:#08746c;font-weight:600}.tag{display:inline-block;background:#edf2f8;padding:4px 9px;border-radius:6px;font-size:12px;font-weight:550}.good{background:#e0f5ee;color:#106958}.warn{background:#fff1db;color:#90520b}.bad{background:#fee8eb;color:#a03744}.line{border-left:2px solid #8bcac2;padding:0 16px 23px;margin-left:6px}.line:before{content:'●';color:#08776e;margin-left:-23px;margin-right:12px;background:white}.line:last-child{padding-bottom:0}.bar{height:9px;border-radius:4px;background:#edf1f5;margin:6px 0 16px}.bar div{height:100%;border-radius:4px}details{margin:16px 0}summary{cursor:pointer;color:#086d65}input{max-width:100%}#search{width:310px}.row{justify-content:flex-start}section button{margin:2px}form{display:flex;gap:8px;margin:15px 0}form input{flex:1;min-width:0}@media(max-width:1000px){.stats{grid-template-columns:1fr 1fr;gap:6px}.grid{display:block}}@media(max-width:760px){aside{position:static;width:100%;padding:8px}aside small,aside svg{display:none}aside button{display:inline-block;width:auto;padding:6px;font-size:12px}strong{display:block}main{margin:0}.box{padding:13px}.stats b{font-size:21px}article{padding:15px}header{padding:10px 15px}}
+</style>
+<aside id="nav"></aside><main><header><b>Meridian Bank　 <span class=tag>Sandbox</span></b><input id="search" type=search placeholder="Search ID, merchant or card ending ↵" aria-label="Search transactions"><span>Jordan Lee · Analyst</span></header><article id="view"></article></main>
+<script src="manage.js"></script><script src="panel.js"></script><script>
+const pages=['Overview','Reconciliation','Transactions','Exceptions','Transaction 360°','Copilot','Data health','Knowledge']
+const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 7h18l-4-4M21 17H3l4 4','M3 4h18v16H3zM3 10h18M9 10v10','M12 3L2 21h20zM12 9v5m0 2v2','M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16m6-2 6 6','M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z','M1 12h6l3-9 4 18 3-9h6']
+paths.push("M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v15")
+let snapshots,times,policies,loaded
+const ids=['OPS-101','DATA-204','OPS-203','OPS-205','OPS-206','OPS-201']
+const reasons=['Matched','Data blocked','Missing posting','Amount mismatch','Ambiguous link','Pending']
+const colors=['good','warn','bad','warn','warn','']
+let run=0,page=0,selected=0,query='',filter=-1,cases={},storage=true
+try{cases=JSON.parse(localStorage.getItem('reconiq-gold-v1')||'{}')}catch{storage=false}
+const money=n=>(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const tag=(s,c='')=>'<span class="tag '+c+'">'+esc(s)+'</span>'
+function records(r){return snapshots[r]}
+async function load(){
+ investigation=null
+ nav.innerHTML='<strong>Reconiq</strong>'
+ view.innerHTML='<h2>Loading Databricks records…</h2><p>The SQL warehouse may need a minute to start.</p>'
+ try{
+  const response=await fetch('/api/snapshot',{signal:AbortSignal.timeout(180000)})
+  if(!response.ok)throw Error(response.status)
+  const {rows,timestamp}=await response.json()
+  const docs=new Map(rows.map(t=>[t.policy_id,t]))
+  policies=ids.map(code=>{
+    const t=docs.get(code)
+    return [code,esc(t.title),esc(t.body),esc(t.version),esc(t.effective_date)]
+  })
+  snapshots=[1,2,3].map(r=>rows.filter(t=>t.run_id===r).map((t,i)=>{
+    const status=ids.indexOf(t.policy_id)
+    if(status<0||!/^TXN-[0-9]+$/.test(t.purchase_ref)||t.posts.length!==t.candidates)throw Error('Invalid record')
+    return {...t,status,i,id:t.purchase_ref.slice(4),card:esc(t.suffix),merchant:esc(t.merchant_name),cents:t.amount_cents}
+  }))
+  times=snapshots.map(a=>esc(a[0].local_time))
+  stamp=timestamp;loaded=new Date(timestamp*1000).toLocaleTimeString()
+  draw()
+ }catch(error){
+  console.error(error)
+  view.innerHTML='<h2>Databricks records unavailable</h2><p>Check the local server, warehouse and workspace access.</p><button onclick="load()">Retry</button>'
+ }
+}
+function go(p,i=selected){page=p;history.replaceState(null,'',p===7?'#knowledge':location.pathname);if(!snapshots&&p!==7){load();return}selected=i;query='';filter=-1;investigation=null;draw();scrollTo(0,0)}
+function change(r){run=+r;investigation=null;draw()}
+function act(a){
+ let history=cases[records(run)[selected].purchase_ref]??=[]
+ history.push({run,action:a,time:new Date().toLocaleString()})
+ try{localStorage.setItem('reconiq-gold-v1',JSON.stringify(cases))}catch{storage=false}
+ draw()
+}
+function table(rows){
+ return rows.length?'<table><thead><tr><th>Transaction</th><th>Merchant</th><th>Card</th><th>Cleared</th><th>Result</th><th>Case · current</th></tr></thead><tbody>'+rows.map(x=>`<tr onclick="go(4,${x.i})"><td><a style="color:inherit" href="#view" onclick="event.preventDefault()">TXN-${x.id}</a></td><td>${x.merchant}</td><td>•• ${x.card}</td><td>${money(x.cents)}</td><td>${tag(reasons[x.status],colors[x.status])}</td><td>${esc(cases[x.purchase_ref]?.findLast(l=>!l.action.startsWith('Note ·'))?.action||'—')}　›</td></tr>`).join('')+'</tbody></table>':'<p>No results. Try another search or run.</p>'
+}
+let stamp, investigation
+async function ask(q,search=false){
+ const x=records(run)[selected]
+ const request=investigation={q,search,pending:true}
+ draw()
+ try{
+  const response=await fetch(search?'/api/search':'/api/investigate',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({timestamp:stamp,run:x.run_id,ref:x.purchase_ref,question:q})})
+  if(!response.ok)throw Error(response.status===409?'Snapshot changed. Refresh data and retry.':'Request unavailable. Try again.')
+  request.result=await response.json()
+ }catch(e){request.error=e.message}
+ request.pending=false
+ if(request===investigation)draw()
+}
+function copilotPanel(x){
+ const a=investigation, result=a?.result
+ let output=''
+ if(a){
+  output='<b>'+esc(a.q)+'</b>'
+  if(a.pending)output+='<p role=status>Checking transaction evidence and policy in Databricks…</p>'
+  if(a.error)output+='<p role=alert>'+esc(a.error)+'</p>'
+  if(result){
+   if(result.revision){
+    output+='<h3>Related policy passages</h3><small>Ranked by similarity · Verify applicability · '+esc(result.revision.slice(0,8))+'</small>'
+    for(const g of result.hits){
+     output+='<details class="passage"><summary>'+esc(g.doc)+' · '+esc(g.heading)+'</summary><small>'+esc(g.title)+' · '+esc(g.version)+' · Effective '+esc(g.effective)+' · Cosine '+g.score+'</small><p>'+esc(g.body)+'</p></details>'
+    }
+    if(!result.hits.length)output+='<p>No eligible passages</p>'
+   }else output+='<p>Semantic search unavailable. Using the assigned policy only.</p>'
+   if(!a.search){
+   output+='<p class=tag>'+esc(result.model)+' · Run '+x.run_id+'</p>'
+   if(result.state==='generated'){
+    output+='<p>AI-generated · Verify against the cited records</p>'
+    for(const claim of result.claims){
+     output+='<div class=box>'+esc(claim.text)+claim.sources.map(k=>
+      '<details><summary>Source · '+esc(k)+'</summary><p>'+esc(result.evidence[k])+'</p></details>').join('')+'</div>'
+    }
+   }else{
+    output+=result.state==='insufficient'?'<p>Insufficient evidence for that question.</p>':'<p>AI unavailable or citations failed validation. Source records only.</p>'
+    output+=Object.entries(result.evidence).map(([k,v])=>'<details><summary>'+esc(k)+'</summary>'+esc(v)+'</details>').join('')
+   }
+   }
+  }
+ }
+ return `<div class=box><h2>Investigation copilot</h2>
+ <small>Databricks · Read only · Synthetic data only</small>
+ <p>Questions and selected evidence go to Model Serving using the server profile.</p>
+ <form onsubmit="event.preventDefault();ask(this.elements.q.value,event.submitter?.value==='search')">
+ <input name=q aria-label="Question" required maxlength=600 placeholder="Ask about this purchase">
+ <button class=primary ${a?.pending?'disabled':''}>Ask</button><button value="search" ${a?.pending?'disabled':''}>Search policies</button></form>
+ <button onclick="ask('What happened and what should I do under the applicable policy?')" ${a?.pending?'disabled':''}>Explain this result</button>
+ <div aria-live=polite style="overflow-wrap:anywhere;margin:14px 0">${output}</div>
+ <button onclick="go(6)">Check feed health →</button></div>`
+}
+function draw(){
+ nav.innerHTML='<strong>Reconiq</strong>'+pages.map((n,i)=>(['WORKSPACE','','','INVESTIGATION','','','PLATFORM'][i]?'<small>'+['WORKSPACE','','','INVESTIGATION','','','PLATFORM'][i]+'</small>':'')+`<button class="${page===i?'on':''}" onclick="go(${i})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${paths[i]}"/></svg>${n}</button>`).join('')+'<small>SYNTHETIC DATA</small>'
+ if(page===7){view.innerHTML='<p>Loading library…</p>';kb.open();return}
+ const rows=records(run),issues=rows.filter(x=>x.status),x=rows[selected],s=x.status
+ const sum=a=>a.reduce((v,t)=>v+t.cents,0),review=issues.filter(t=>[2,3,4].includes(t.status))
+
+ let html=`<section><div><h1>${pages[page]}</h1><p>Issuer operations · ${esc(x.local_day)} · USD</p></div><select aria-label="Run snapshot" onchange="change(this.value)">${times.map((t,i)=>`<option value="${i}" ${run===i?'selected':''}>Run 0${i+1}　·　${t} CT</option>`).join('')}</select></section>`
+ if(!storage)html+='<p>Local storage unavailable. Case changes are temporary.</p>'
+ html+='<section><small>Databricks Gold · Synthetic data · Fetched '+loaded+' local time</small><button onclick="load()">Refresh data</button></section>'
+ if(rows.some(t=>!t.verified))html+='<p class="tag warn">Partial data · Check posting controls</p>'
+ if(page<=1){
+ html+='<div class=stats>'+[['Cleared value',money(sum(rows)),rows.length+' purchases'],['Match rate',((rows.length-issues.length)*100/rows.length).toFixed(2)+'%',rows.length-issues.length+' exact pairs'],['Exceptions',issues.length,review.length+' ready for review'],['Review value',money(sum(review)),'Excludes blocked & pending']].map(a=>`<div class=box>${a[0]}<b>${a[1]}</b><small>${a[2]}</small></div>`).join('')+'</div>'
+ if(!page)html+='<div class=grid><div class=box><h2>Clearing outcomes</h2>'+['Matched','Ready for review','Blocked or pending'].map((n,i)=>{let count=[rows.length-issues.length,review.length,issues.length-review.length][i];return `<section>${n}<b>${count} / ${rows.length}</b></section><div class=bar><div style="width:${count*100/rows.length}%;background:${['#138779','#c78039','#7991ac'][i]}"></div></div>`}).join('')+'</div><div class=box><h2>Exception breakdown</h2>'+reasons.slice(1).map((n,i)=>`<section style="margin:7px 0">${tag(n,colors[i+1])}<b>${issues.filter(t=>t.status===i+1).length}</b></section>`).join('')+'</div></div>'
+ else html+='<div class=box><h2>Reconciliation runs · Rule v1</h2>'+times.map((t,i)=>`<section><p>0${i+1}　 ${t} CT · ${records(i).filter(t=>t.status).length} exceptions</p><button onclick="change(${i})">${records(i).filter(t=>!t.status).length} matched · Inspect →</button></section>`).join('')+'<details><summary>Control totals</summary>Matched '+money(sum(rows)-sum(issues))+' + unresolved '+money(sum(issues))+' = '+money(sum(rows))+'. Each clearing appears once. Review value counts the full purchase amount and does not measure loss.</details></div>'
+ html+='<div class=box><section><h2>Exceptions to investigate</h2><button onclick="go(3)">View queue →</button></section>'+table(issues)+'</div>'
+ }
+ if(page===2||page===3){
+ let list=(page===2?rows:issues).filter(t=>(filter<0||filter===t.status)&&('TXN-'+t.id+' '+t.merchant+' '+t.card).toLowerCase().includes(query))
+ html+=`<div class=box><section><h2>${list.length} records ${query?'· '+esc(query):''}</h2><select aria-label="Result filter" onchange="filter=+this.value;draw()"><option value="-1">All results</option>${reasons.map((n,i)=>page===3&&!i?'':`<option value="${i}" ${filter===i?'selected':''}>${n}</option>`).join('')}</select></section>${table(list)}</div>`
+ }
+ if(page===4||page===5){
+ const posted=x.posts.map(money).join(' and ')||'No record found'
+ const evidence=[['Authorization',x.authorization_id+' · '+new Date(x.event_at).toLocaleString()],['Merchant','M-'+x.merchant_id+' · '+x.merchant_name],['Clearing',x.clearing_id+' · '+money(x.cents)],['Cardholder posting',posted+' · '+x.batch_id+' '+x.evidence.join(', ')],['Delivery control',x.verified?'Received · count and amount verified':'Unverified · '+x.batch_id]].map(([k,v])=>[k,esc(v)])
+ const log=cases[records(run)[selected].purchase_ref]||[]
+ html+=`<div class=box><section><div><small>TXN-${x.id} · Card •• ${x.card}</small><h1>${money(x.cents)}</h1>${x.merchant}</div>${tag(reasons[s],colors[s])}<button onclick="go(${page===4?5:4})">${page===4?'Open copilot':'Transaction 360°'} →</button></section></div>
+ ${policyPanel(x)}
+ <div class=grid><div class=box><h2>Source evidence · Run 0${run+1}</h2>${evidence.map(([k,v],i)=>`<div class=line><b>[${i+1}] ${k}</b><p>${v}</p></div>`).join('')}<details><summary>Inspect matching logic</summary>Rule v1 · Same issuer, account token, purchase reference and currency. A single posting must agree in cents. Authorization is supporting context. Snapshot taken at ${times[run]} CT.</details></div>
+ ${copilotPanel(x)}</div>
+ <div class=box><h2>Case activity · Across all runs</h2><div class=row><button onclick="act('Assigned to Jordan Lee')">Assign to me</button><button onclick="act('Sent to data engineering')">Route to data engineering</button><button onclick="act('Sent to operations')">Route to operations</button>${!s?`<button class=primary onclick="act('Resolved · Posting verified')">Confirm resolution</button>`:''}</div>
+ <form onsubmit="event.preventDefault();act('Note · '+this.elements.note.value)"><input required name=note placeholder="Add an investigation note" aria-label="Case note"><button>Save note</button></form>
+ ${log.slice().reverse().map(l=>`<p>Run 0${l.run+1} · Jordan Lee · ${esc(l.action)}　<small>${esc(l.time)}</small></p>`).join('')||'<small>No activity yet. Changes are saved in this browser.</small>'}</div>`
+ }
+ if(page===6){
+ const batches=[...new Map(rows.map(t=>[t.batch_id,t])).values()]
+ html+='<div class=box><h2>Posting delivery controls</h2><table><tr><th>Batch</th><th>Expected rows</th><th>Received</th><th>Received value</th><th>Control</th></tr>'+batches.map(t=>`<tr onclick="go(4,${t.i})"><td>${esc(t.batch_id)}</td><td>${t.expected_rows??'Unknown'}</td><td>${t.received_rows}</td><td>${money(t.received_cents)}</td><td>${t.verified?tag('Passed','good'):tag('Unverified','warn')}</td></tr>`).join('')+'</table><p>Select a batch to inspect its first transaction.</p></div>'
+ }
+ view.innerHTML=html
+}
+document.getElementById('search').onkeydown=e=>{if(e.key==='Enter'&&!snapshots&&page===7){query=e.target.value.trim().toLowerCase();page=2;history.replaceState(null,'',location.pathname);load();return}if(snapshots&&e.key==='Enter'){go(2);query=e.target.value.trim().toLowerCase();e.target.value='';draw()}}
+if(location.protocol==='file:') view.innerHTML='<a href="http://127.0.0.1:8765">Open the connected Reconiq application</a>'
+else if(location.hash==="#knowledge")go(7)
+else load()
+</script></main></html>

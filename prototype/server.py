@@ -1,0 +1,154 @@
+"""Local-only Reconiq demo. No user-supplied SQL or remote writes."""
+import argparse
+import json
+import subprocess
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Lock, BoundedSemaphore
+from copilot import investigate
+from management import Workspace, LOCKED
+slots = BoundedSemaphore(2)
+
+ROOT = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser()
+parser.add_argument('--profile', required=True)
+parser.add_argument('--warehouse', required=True)
+parser.add_argument('--manage', action='store_true')
+args = parser.parse_args()
+workspace=Workspace(args)
+lock = Lock()
+cache = None
+
+
+def api(method, suffix='', payload=None):
+    command = ['databricks','api',method,'/api/2.0/sql/statements'+suffix,
+               '--profile',args.profile,'-o','json']
+    if payload:
+        command.extend(['--json', json.dumps(payload)])
+    return json.loads(subprocess.check_output(command, timeout=65))
+
+
+def snapshot():
+    global cache
+    with lock:
+        if cache and time.time()-cache['timestamp'] < 30:
+            return cache
+        result = api('post', payload=dict(warehouse_id=args.warehouse,
+                     statement=(ROOT/'snapshot.sql').read_text(),wait_timeout='30s'))
+        deadline = time.monotonic()+120
+        while result['status']['state'] in ('PENDING','RUNNING') and time.monotonic()<deadline:
+            time.sleep(2)
+            result = api('get','/'+result['statement_id'])
+        if result['status']['state']!='SUCCEEDED':
+            raise RuntimeError(result['status'])
+        rows = [json.loads(row[0]) for row in result['result']['data_array']]
+        if len(rows)!=360 or result['manifest'].get('truncated'):
+            raise ValueError('Expected the complete 360-row demo')
+        refs = {r['purchase_ref'] for r in rows}
+        if len(refs)!=120 or {(r['run_id'],r['purchase_ref']) for r in rows} != {
+                (run,ref) for run in (1,2,3) for ref in refs}:
+            raise ValueError('Missing or duplicate snapshots')
+        cache = dict(rows=rows,timestamp=time.time())
+        return cache
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        host = self.headers.get('Host')
+        if (host not in ('127.0.0.1:8765','localhost:8765') or
+                self.headers.get('Origin') != 'http://'+host or
+                self.headers.get_content_type() != 'application/json'):
+            return self.send_error(403)
+        if self.path not in ('/api/investigate','/api/search','/api/knowledge'):
+            return self.send_error(404)
+        try:
+            size = int(self.headers.get('Content-Length',0))
+            if not 0<size<=(210000 if self.path=='/api/knowledge' else 4096):
+                return self.send_error(413)
+            req = json.loads(self.rfile.read(size))
+            if self.path=='/api/knowledge':
+                try:
+                    return self.reply(workspace.action(req))
+                except ValueError as error:
+                    return self.reply(dict(error=str(error)),400)
+                except Exception:
+                    return self.reply(dict(error='Check file format or Databricks availability.'),503)
+            question = req['question'].strip()
+            if not 0<len(question)<=600 or type(req['run']) is not int:
+                return self.send_error(400)
+            current = cache
+            if not current or req['timestamp'] != current['timestamp']:
+                return self.send_error(409)
+            row = next((r for r in current['rows'] if r['purchase_ref']==req['ref']
+                        and r['run_id']==req['run']),None)
+            if not row:
+                return self.send_error(404)
+        except (ValueError,TypeError,KeyError,AttributeError):
+            return self.send_error(400)
+        if not slots.acquire(blocking=False):
+            return self.send_error(429)
+        try:
+            search_only = self.path == '/api/search'
+            try:
+                index = workspace.library()
+                scope = None if search_only else ({r['doc'] for r in index.rows}-LOCKED)|{row['policy_id']}
+                hits = index.search(question,row['as_of'][:10],scope)
+                revision = index.revision
+            except Exception:
+                if search_only:
+                    return self.send_error(503)
+                hits,revision = [],None
+            if search_only:
+                result = {}
+            else:
+                guides = [g for g in hits if g['doc']!=row['policy_id']][:2]
+                result = investigate(args.profile,question,row,guides)
+            data = json.dumps(dict(result,hits=hits,revision=revision)).encode()
+        finally:
+            slots.release()
+        self.send_response(200)
+        self.send_header('Content-Type','application/json')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length',str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def reply(self,obj,status=200):
+        data=json.dumps(obj).encode()
+        self.send_response(status)
+        self.send_header('Content-Type','application/json')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length',str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.headers.get('Host') not in ('127.0.0.1:8765','localhost:8765'):
+            return self.send_error(403)
+        if self.path == '/api/knowledge':
+            return self.reply(workspace.info())
+        if self.path == '/api/snapshot':
+            try:
+                data = json.dumps(snapshot()).encode()
+            except Exception as exc:
+                print(exc,flush=True)
+                return self.send_error(503)
+            mime = 'application/json'
+        elif self.path in ('/','/index.html','/panel.js','/manage.js'):
+            name = self.path[1:] or 'index.html'
+            data = (ROOT/name).read_bytes()
+            mime = 'text/javascript' if name.endswith('.js') else 'text/html'
+        else:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header('Content-Type',mime+'; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length',str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+if __name__ == '__main__':
+    print('http://127.0.0.1:8765',flush=True)
+    ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()

@@ -1,0 +1,285 @@
+{
+  "revision": "159162525dc58599d2f1d2fe4d14ab1c58873610b60c1efc8d04f64c84c94349",
+  "examples": [
+    {
+      "inputs": {
+        "question": "What personal information must I remove from a case screenshot?"
+      },
+      "outputs": {
+        "ranked": [
+          "EVD-301:2",
+          "EVD-301:1",
+          "CTL-302:2"
+        ],
+        "cited": [
+          "EVD-301:2"
+        ],
+        "claims": [
+          {
+            "text": "Remove full card numbers, customer names, and personal contact details, keeping only the masked card suffix and internal transaction reference.",
+            "sources": [
+              "guide1"
+            ]
+          }
+        ]
+      },
+      "expectations": {
+        "target": "EVD-301:2"
+      }
+    },
+    {
+      "inputs": {
+        "question": "What should be in the notes when another team takes over?"
+      },
+      "outputs": {
+        "ranked": [
+          "EVD-301:1",
+          "CTL-302:2",
+          "EVD-301:2"
+        ],
+        "cited": [
+          "EVD-301:1"
+        ],
+        "claims": [
+          {
+            "text": "Record the transaction reference, snapshot time, source record IDs, delivery control outcome and any unresolved question, and identify the receiving team and next check while separating observed facts from suspected causes.",
+            "sources": [
+              "guide1"
+            ]
+          }
+        ]
+      },
+      "expectations": {
+        "target": "EVD-301:1"
+      }
+    },
+    {
+      "inputs": {
+        "question": "How do I distinguish a zero-row file from a missing manifest?"
+      },
+      "outputs": {
+        "ranked": [
+          "CTL-302:1",
+          "CTL-302:2",
+          "REV-303:1"
+        ],
+        "cited": [
+          "CTL-302:1",
+          "CTL-302:1"
+        ],
+        "claims": [
+          {
+            "text": "A file that explicitly reports zero rows and zero control amount confirms an empty delivery, while the absence of a manifest does not provide that verification.",
+            "sources": [
+              "guide1"
+            ]
+          },
+          {
+            "text": "When a manifest is missing, you must re\u2011check the expected processing window and treat the situation as a missing delivery rather than an empty one.",
+            "sources": [
+              "guide1"
+            ]
+          }
+        ]
+      },
+      "expectations": {
+        "target": "CTL-302:1"
+      }
+    },
+    {
+      "inputs": {
+        "question": "What happens to previous evidence after a late corrected delivery?"
+      },
+      "outputs": {
+        "ranked": [
+          "CTL-302:2",
+          "EVD-301:1",
+          "REV-303:1"
+        ],
+        "cited": [
+          "CTL-302:2"
+        ],
+        "claims": [
+          {
+            "text": "When a corrected file arrives, the earlier run and its evidence are retained for comparison and documentation.",
+            "sources": [
+              "guide1"
+            ]
+          }
+        ]
+      },
+      "expectations": {
+        "target": "CTL-302:2"
+      }
+    },
+    {
+      "inputs": {
+        "question": "Can we tell the customer they lost money from a warehouse gap?"
+      },
+      "outputs": {
+        "ranked": [
+          "REV-303:1",
+          "CTL-302:2",
+          "EVD-301:2"
+        ],
+        "cited": [
+          "REV-303:1"
+        ],
+        "claims": [
+          {
+            "text": "We cannot confirm the customer lost money because the required posting data is overdue and unverified, so a financial conclusion must be deferred.",
+            "sources": [
+              "policy",
+              "guide1"
+            ]
+          }
+        ]
+      },
+      "expectations": {
+        "target": "REV-303:1"
+      }
+    },
+    {
+      "inputs": {
+        "question": "Do two equal entries prove a double charge?"
+      },
+      "outputs": {
+        "ranked": [
+          "REV-303:2",
+          "REV-303:1",
+          "CTL-302:2"
+        ],
+        "cited": [
+          "REV-303:2"
+        ],
+        "claims": [
+          {
+            "text": "Two entries with the same amount are insufficient proof of a double charge.",
+            "sources": [
+              "guide1"
+            ]
+          },
+          {
+            "text": "The run verification is false, so the posting feed is incomplete and no definitive financial conclusion can be drawn.",
+            "sources": [
+              "control",
+              "policy"
+            ]
+          }
+        ]
+      },
+      "expectations": {
+        "target": "REV-303:2"
+      }
+    },
+    {
+      "inputs": {
+        "question": "The feed missed its deadline. Who handles the missing batch?"
+      },
+      "outputs": {
+        "ranked": [
+          "OPS-201:1",
+          "DATA-204:1",
+          "OPS-203:1"
+        ],
+        "cited": [],
+        "claims": []
+      },
+      "expectations": {
+        "target": "DATA-204:1"
+      }
+    },
+    {
+      "inputs": {
+        "question": "Which checks are needed before closing a matched purchase?"
+      },
+      "outputs": {
+        "ranked": [
+          "OPS-101:1",
+          "OPS-201:1",
+          "OPS-206:1"
+        ],
+        "cited": [],
+        "claims": []
+      },
+      "expectations": {
+        "target": "OPS-101:1"
+      }
+    },
+    {
+      "inputs": {
+        "question": "How should I handle a discrepancy between clearing and posted amounts?"
+      },
+      "outputs": {
+        "ranked": [
+          "OPS-205:1",
+          "OPS-203:1",
+          "REV-303:1"
+        ],
+        "cited": [],
+        "claims": []
+      },
+      "expectations": {
+        "target": "OPS-205:1"
+      }
+    },
+    {
+      "inputs": {
+        "question": "The posting window is still open. When should I check again?"
+      },
+      "outputs": {
+        "ranked": [
+          "OPS-201:1",
+          "OPS-203:1",
+          "DATA-204:1"
+        ],
+        "cited": [],
+        "claims": []
+      },
+      "expectations": {
+        "target": "OPS-201:1"
+      }
+    },
+    {
+      "inputs": {
+        "question": "Who verifies a missing posting after the cutoff passes?"
+      },
+      "outputs": {
+        "ranked": [
+          "OPS-201:1",
+          "OPS-203:1",
+          "OPS-206:1"
+        ],
+        "cited": [],
+        "claims": []
+      },
+      "expectations": {
+        "target": "OPS-203:1"
+      }
+    },
+    {
+      "inputs": {
+        "question": "Which purchase link should I choose among multiple posting candidates?"
+      },
+      "outputs": {
+        "ranked": [
+          "OPS-206:1",
+          "REV-303:2",
+          "OPS-101:1"
+        ],
+        "cited": [],
+        "claims": []
+      },
+      "expectations": {
+        "target": "OPS-206:1"
+      }
+    }
+  ],
+  "retrieval": {
+    "top_three/mean": 1.0,
+    "first_hit/mean": 0.8333333333333334
+  },
+  "answers": {
+    "guide_cited/mean": 1.0
+  }
+}
