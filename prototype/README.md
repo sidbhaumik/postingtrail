@@ -3,7 +3,7 @@
 Open [Reconiq](http://127.0.0.1:8765) while the local server is running. To restart from the repository root with Python 3 and the authenticated Databricks CLI, run
 
 ```sh
-uv run --python 3.12 --with mlflow==3.18.1 prototype/server.py --profile YOUR_PROFILE --warehouse YOUR_WAREHOUSE_ID --manage
+uv run --python 3.12 --with-requirements prototype/requirements.txt prototype/server.py --profile YOUR_PROFILE --warehouse YOUR_WAREHOUSE_ID --manage
 ```
 
 Use the authorized workspace profile from `databricks auth profiles`. The warehouse may start on demand and consume Free Edition quota. Stop the local process with Ctrl+C.
@@ -32,12 +32,25 @@ From a transaction, enter a question and choose **Search policies** to rank the 
 
 ### Management workspace
 
-Open [Knowledge](http://127.0.0.1:8765/#knowledge). The optional --manage switch allows local users to publish and spend inference quota. Omit it for read-only library access. This is a single trusted workstation demo without per-user authorization.
+Open [Knowledge](http://127.0.0.1:8765/#knowledge) as a reader. The local service runs under one Databricks profile. Use synthetic documents on a trusted machine only.
 
-* Select Upload document and provide a supplemental ID such as TEAM-401, an effective date and a UTF-8 .md or .txt file up to 32 KiB. Use only synthetic data. Markdown requires a # title and ## sections. Plain text uses the first line as title. Review the extracted passages before publishing.
-* Open a supplemental document and choose Upload new version. Version numbers increment automatically. Dates must strictly increase. Search selects the newest version effective on the chosen date. The six assigned policies are locked to preserve Gold reconciliation mappings. Other published guidance is automatically eligible for copilot retrieval.
-* Ingestion shows the active job, stage and history. One writer per server. Publication embeds the combined revision in batches and verifies the Delta readback before activating it. On failure the previous revision remains active. Retry by previewing and publishing again. The demo limit is 100 passages inclusive of history.
-* State in prototype/.knowledge/state.json includes normalized text, the active library and job history. Preserve this git-ignored file with the deployment. Delta retains passage and vector revisions, not this activation pointer. Raw upload files are not stored. The server caches the verified revision and scans normalized vectors locally.
+| Local role | Capabilities |
+|---|---|
+| Reader | View published versions, compare revisions, search and see metrics |
+| Author | Preview files, submit supplemental policies and read review history |
+| Reviewer | Compare submissions, reject or approve with a reason, run evaluations |
+
+With --manage, the first launch creates private launcher files under prototype/.knowledge/. Open author.html and reviewer.html in separate tabs or profiles and click the link in each. Each launcher holds a bearer secret. Never share or commit it. Sign out to clear that tab. To rotate credentials, stop the service, move the corresponding .key and .html out of the directory and restart. Omit --manage to disable edits. These local demo roles cannot establish independent human identities. Anyone controlling the local OS account can access both roles. There is no SSO or tamper-proof audit store.
+
+1. As author, choose Upload document. Enter a supplemental ID such as TEAM-401, select an effective date and review all extracted passages. Submit for review. Pending changes are excluded from search.
+2. As reviewer, select Reviews. Compare the proposed text with the preceding version and record a reason. Reject to leave the library unchanged or approve to start background publication. Review history includes decision time, role, reason and content digest.
+3. Watch Ingestion. The publisher embeds the combined revision and verifies the Delta readback before activation. A failed publication returns to Pending for reviewer retry. One concurrent job per server. Demo limit of 100 passages including history.
+4. Open a published document to compare consecutive versions. The comparison highlights sentences unique to each side and does not detect reordered text or repeated identical lines. Later effective dates are required. Only the newest eligible version is retrieved for each date. Assigned policies are locked to the Gold mapping.
+
+Supported synthetic files include Markdown (# title and ## sections), plain text (first line title), selectable-text PDF (one section per page, up to 40 pages), and DOCX (first paragraph title, heading styles, paragraphs and tables). Binary files are limited to 2 MiB and extracted content to 32 KiB. No OCR or legacy .doc support. Headers, embedded objects, tracked changes and complex layouts may be missed. Check the preview. Extraction uses a time-limited subprocess, not an isolation boundary for hostile files.
+
+Local state under prototype/.knowledge includes normalized submissions, decisions, active passages, job history and role credentials. Raw upload files are not stored. Back up this directory securely. Delta stores revisions and embeddings without the activation pointer. The server scans verified vectors locally. Use one running instance.
+
 * The initial nine documents come from policies.js and documents/. For a fresh environment, bootstrap the base Delta revision with python3 prototype/knowledge.py --profile YOUR_PROFILE --warehouse YOUR_WAREHOUSE_ID. The example examples/TEAM-401.md was published separately in the demo with effective date 2026-12-13.
 * The publisher needs create, insert and select access for workspace.reconiq.kb_passages_v1 and invocation access to databricks-gte-large-en. No persistent search endpoint is provisioned.
 

@@ -1,44 +1,45 @@
-const {chromium}=require('playwright')
-const assert=require('node:assert/strict')
-;(async()=>{
- const browser=await chromium.launch({channel:'chrome'})
- try{
- const p=await browser.newPage()
- p.on('pageerror',console.error)
- p.setDefaultTimeout(15000)
- const click=text=>p.getByText(text,{exact:true}).first().click()
- await p.goto('http://127.0.0.1:8765/#knowledge')
- await p.getByText('Knowledge',{exact:true}).waitFor({timeout:180000})
- await click('Knowledge')
- await click('EVD-301')
- await p.getByText(/EVD-301 · Version history/).waitFor()
- await click('Upload document')
- await p.fill('[name=doc]','TEAM-401')
- await p.fill('[name=effective]','2026-12-13')
- await p.setInputFiles('[name=file]',__dirname+'/examples/TEAM-401.md')
- await click('Preview passages')
- if(process.argv.includes('--publish')){
-  await click('Publish to Databricks')
-  await p.getByText('Published',{exact:true}).first().waitFor({timeout:240000})
-  console.log('Published')
- }else await p.locator('#preview').filter({hasText:/later|passages/}).waitFor()
- await click('Semantic search')
- await p.fill('[aria-label="Policy question"]','Who takes ownership when the incoming shift is unavailable?')
- for(const day of ['2026-12-13','2026-12-12']){
-  await p.fill('[aria-label="As of"]',day)
-  await click('Search')
-  await p.locator('#hits .box').first().waitFor({timeout:180000})
-  console.log(day,await p.locator('#hits b').allTextContents())
-  assert.equal((await p.locator('#hits').innerText()).includes('TEAM-401'),day==='2026-12-13')
- }
- await click('Evaluation')
- await p.getByText('Expected guide cited').waitFor()
- if(process.argv.includes('--evaluate')){
-  await click('Run evaluation')
-  await p.getByText('Evaluated',{exact:true}).first().waitFor({timeout:300000})
-  await click('Evaluation')
-  await p.getByText(/Revision .*Current/).waitFor()
- }
- console.log('Workspace passed')
- }finally{await browser.close()}
+const { chromium } = require('playwright')
+const { pathToFileURL } = require('node:url')
+const assert = require('node:assert/strict')
+
+;(async () => {
+  const browser = await chromium.launch({channel:'chrome'})
+  async function session(role) {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(10000)
+    if (role==='reader') await page.goto('http://127.0.0.1:8765/#knowledge')
+    else {
+      await page.goto(pathToFileURL(__dirname+'/.knowledge/'+role+'.html').href)
+      await page.getByRole('link').click()
+    }
+    await page.getByText(new RegExp('Meridian Bank · '+role)).waitFor()
+    return page
+  }
+  try {
+    const reader=await session('reader')
+    assert.equal(await reader.getByText('Upload document').count(),0)
+    const author=await session('author')
+    await author.getByText('TEAM-401',{exact:true}).click()
+    await author.getByText('Upload new version').click()
+    await author.fill('[name=effective]','2026-12-14')
+    for(const file of process.argv.slice(2)){
+      await author.setInputFiles('[name=file]',file)
+      await author.getByText('Preview passages').click()
+      await author.locator('#preview').getByText(/TEAM-401 · Handover procedure · v2/).waitFor()
+    }
+    if(process.argv.length>2){
+      await author.getByText('Submit for review').click()
+      await author.getByText('Pending',{exact:true}).waitFor()
+      assert.equal(await author.getByText('Approve and publish').count(),0)
+      const reviewer=await session('reviewer')
+      await reviewer.getByText(/Reviews ·/).click()
+      const card=reviewer.locator('div.box').filter({hasText:'TEAM-401 · v2 · Handover procedure'})
+      await card.getByText('Previous',{exact:true}).waitFor()
+      await card.getByText('Proposed',{exact:true}).waitFor()
+      await card.locator('[name=note]').fill('Synthetic workflow test only. Keep version 1 active.')
+      await card.getByText('Reject',{exact:true}).click()
+      await card.getByText('Rejected',{exact:true}).first().waitFor()
+    }
+    console.log('Workspace role checks passed')
+  } finally { await browser.close() }
 })()

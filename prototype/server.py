@@ -1,4 +1,4 @@
-"""Local-only Reconiq demo. No user-supplied SQL or remote writes."""
+"""Local-only Reconiq demo. Only approved knowledge publications write Delta revisions."""
 import argparse
 import json
 import subprocess
@@ -64,12 +64,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         try:
             size = int(self.headers.get('Content-Length',0))
-            if not 0<size<=(210000 if self.path=='/api/knowledge' else 4096):
+            if not 0<size<=(2900000 if self.path=='/api/knowledge' else 4096):
                 return self.send_error(413)
             req = json.loads(self.rfile.read(size))
             if self.path=='/api/knowledge':
                 try:
-                    return self.reply(workspace.action(req))
+                    return self.reply(workspace.action(req,self.headers.get("X-Reconiq-Key")))
+                except PermissionError as error:
+                    return self.reply(dict(error=str(error)),403)
                 except ValueError as error:
                     return self.reply(dict(error=str(error)),400)
                 except Exception:
@@ -127,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host') not in ('127.0.0.1:8765','localhost:8765'):
             return self.send_error(403)
         if self.path == '/api/knowledge':
-            return self.reply(workspace.info())
+            return self.reply(workspace.info(self.headers.get("X-Reconiq-Key")))
         if self.path == '/api/snapshot':
             try:
                 data = json.dumps(snapshot()).encode()

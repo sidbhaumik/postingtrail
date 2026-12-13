@@ -9,3 +9,14 @@ Investigate issuer clearing and posting exceptions with synthetic data, Databric
 For TXN-104829, inspect each snapshot in sequence. A missing delivery becomes a verified empty batch and then a corrected posting. Compare the evidence and policy behind each disposition.
 
 Use synthetic data only. This is a local development application. It does not post financial transactions or establish customer impact.
+
+## Development checks
+
+Run offline tests with Python 3.12 and Node.js.
+
+```sh
+uv run --python 3.12 --with-requirements prototype/requirements.txt --with reportlab==5.1.3 python -m unittest discover -s prototype
+node --check prototype/manage.js
+```
+
+The workflow on push and pull request runs isolated tests without workspace credentials. Real Databricks calls and browser checks are separate. See the [management guide](prototype/README.md#management-workspace) for draft review and publication.

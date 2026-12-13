@@ -17,6 +17,8 @@ class ManagementTests(unittest.TestCase):
         self.folder=Path(tmp.name)
         self.args=SimpleNamespace(profile='demo',warehouse='demo',manage=True)
         self.ws=Workspace(self.args,self.folder)
+        self.author=(self.folder/'author.key').read_text()
+        self.reviewer=(self.folder/'reviewer.key').read_text()
 
     def test_locked_and_invalid(self):
         for change in [dict(doc='OPS-101'),dict(effective='2026-12-01'),
@@ -36,13 +38,13 @@ class ManagementTests(unittest.TestCase):
 
     def test_preview_digest(self):
         req=dict(**DOC,op='preview',revision=release(corpus()))
-        resp=self.ws.action(req)
-        req.update(op='publish',digest=resp['digest'],text='Title\nOther body')
+        resp=self.ws.action(req,self.author)
+        req.update(op='submit',digest=resp['digest'],text='Title\nOther body')
         with self.assertRaises(ValueError):
-            self.ws.action(req)
+            self.ws.action(req,self.author)
         self.args.manage=False
-        with self.assertRaises(ValueError):
-            self.ws.action(req)
+        with self.assertRaises(PermissionError):
+            self.ws.action(req,self.author)
 
     @patch('management.ingest')
     def test_failure_and_restart(self,mock):
@@ -54,3 +56,36 @@ class ManagementTests(unittest.TestCase):
         mock.side_effect=None
         self.ws.run(preview(DOC,corpus()))
         self.assertEqual(Workspace(self.args,self.folder).state['rows'][-1]['version'],'v2')
+
+    def submit(self):
+        req=dict(**DOC,op='preview',revision=release(corpus()))
+        digest=self.ws.action(req,self.author)['digest']
+        self.ws.action(dict(req,op='submit',digest=digest),self.author)
+        self.assertEqual(self.ws.info()['reviews'],[])
+        review=self.ws.info(self.reviewer)['reviews'][0]
+        return dict(id=review['id'],revision=req['revision'],op='approve',note='Reviewed')
+
+    def test_permissions_and_rejection(self):
+        req=self.submit()
+        for key in (None,'fake',self.author):
+            with self.assertRaises(PermissionError):
+                self.ws.action(req,key)
+        with self.assertRaises(PermissionError):
+            self.ws.action(dict(req,op='publish'),self.reviewer)
+        self.ws.action(dict(req,op='reject'),self.reviewer)
+        with self.assertRaises(ValueError):
+            self.ws.action(req,self.reviewer)
+        self.assertEqual(self.ws.state['rows'],corpus())
+
+    @patch('management.Thread')
+    @patch('management.ingest')
+    def test_approval_failure_retry(self,ingest,thread):
+        req=self.submit()
+        ingest.side_effect=RuntimeError('test')
+        for expected in ['Pending','Published']:
+            self.ws.action(req,self.reviewer)
+            self.ws.run(*thread.call_args.kwargs['args'])
+            self.assertEqual(self.ws.state['reviews'][0]['status'],expected)
+            ingest.side_effect=None
+        self.assertEqual(self.ws.state['rows'][-1]['version'],'v2')
+        self.assertEqual(len(self.ws.state['reviews'][0]['events']),2)
