@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Lock, BoundedSemaphore
 from copilot import investigate
 from engine import Engine
+from operations import Desk, Conflict
 from management import Workspace, LOCKED
 slots = BoundedSemaphore(2)
 
@@ -16,7 +17,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--profile', required=True)
 parser.add_argument('--warehouse', required=True)
 parser.add_argument('--manage', action='store_true')
+parser.add_argument('--cases',action='store_true')
 args = parser.parse_args()
+desk=Desk() if args.cases else None
+if desk:
+    desk.monitor()
 workspace=Workspace(args)
 engine=Engine(args)
 lock = Lock()
@@ -62,13 +67,33 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get('Origin') != 'http://'+host or
                 self.headers.get_content_type() != 'application/json'):
             return self.send_error(403)
-        if self.path not in ('/api/investigate','/api/search','/api/engine','/api/knowledge'):
+        if self.path not in ('/api/investigate','/api/search','/api/engine','/api/cases','/api/knowledge'):
             return self.send_error(404)
         try:
             size = int(self.headers.get('Content-Length',0))
             if not 0<size<=(2900000 if self.path=='/api/knowledge' else 4096):
                 return self.send_error(413)
             req = json.loads(self.rfile.read(size))
+            if self.path=='/api/cases':
+                if not desk:
+                    return self.reply(dict(error='Start the server with --cases.'),503)
+                user=desk.keys.get(self.headers.get('X-Ops-Key'),'reader')
+                try:
+                    replay=None
+                    if req['op']=='import':
+                        if user not in ('jordan','maya'):
+                            raise PermissionError('Analyst access required.')
+                        replay=engine.execute(dict(run=req['run']))
+                    return self.reply(desk.perform(user,req,replay))
+                except Conflict as exc:
+                    return self.reply(dict(error=str(exc)),409)
+                except PermissionError as exc:
+                    return self.reply(dict(error=str(exc)),403)
+                except ValueError as exc:
+                    return self.reply(dict(error=str(exc)),400)
+                except Exception as exc:
+                    print(type(exc).__name__,flush=True)
+                    return self.reply(dict(error='Check the operations database and warehouse.'),503)
             if self.path=='/api/engine':
                 try:
                     return self.reply(engine.execute(req))
@@ -147,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
                 print(exc,flush=True)
                 return self.send_error(503)
             mime = 'application/json'
-        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js'):
+        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/operations.js'):
             name = self.path[1:] or 'index.html'
             data = (ROOT/name).read_bytes()
             mime = 'text/javascript' if name.endswith('.js') else 'text/html'

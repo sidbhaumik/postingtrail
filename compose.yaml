@@ -1,0 +1,21 @@
+name: reconiq
+services:
+  cases:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reconiq
+      POSTGRES_USER: reconiq
+      POSTGRES_PASSWORD_FILE: /run/secrets/password
+    secrets: [password]
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["cases:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reconiq -d reconiq"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  cases:
+secrets:
+  password:
+    file: ./prototype/.knowledge/postgres.key

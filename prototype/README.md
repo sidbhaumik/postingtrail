@@ -12,7 +12,7 @@ The server binds to 127.0.0.1 only. Any local user with access to the port can r
 
 Opening the page or selecting Refresh data requests a combined snapshot. The server reuses a successful response for up to 30 seconds. Switching between the three historical runs uses that snapshot. The API rejects incomplete demo results. No offline transaction fallback is used. This version targets v1_n120_s42 only. For larger datasets use server-side paging and aggregation.
 
-Case actions stay in browser local storage on this origin. Jordan Lee is a demo identity. The copilot calls Databricks Model Serving on demand. The browser gets policy text from Gold. policies.js seeds the generator and the knowledge base.
+The [PostgreSQL case desk](../docs/product/operations.md) requires separate setup and --cases. Previously saved browser notes remain in local storage and are not automatically imported. The copilot calls Databricks Model Serving on demand. The browser gets policy text from Gold. policies.js seeds the generator and the knowledge base.
 
 With Chrome and Playwright installed, run `node prototype/smoke.cjs` against the running server. The test uses an ephemeral browser context.
 

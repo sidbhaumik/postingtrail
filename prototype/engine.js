@@ -81,7 +81,7 @@ const recon=(()=>{
    ${shown.map(g=>`<tr><td><details><summary>${esc(g.ref)}</summary><p>Account ${esc(g.account)} · ${esc(g.batch)}</p>
     <p>${esc(g.reasons.join(' · '))} · ${g.age} min past cutoff</p>
     ${[...g.clearing,...g.posting].map(r=>`<p>${esc(r.clearing_id||r.posting_id)} · ${money(r.amount_cents)}${r.reversal_of?' ↩ '+esc(r.reversal_of):''}</p>`).join('')}
-    ${examples?'':`<button onclick="recon.inspect(${groups.indexOf(g)})">Open Gold evidence</button>`}</details></td>
+    ${examples?'':`<button onclick="recon.inspect(${groups.indexOf(g)})">Open Gold evidence</button> <button onclick="recon.caseFor(${groups.indexOf(g)})">Case operations</button>`}</details></td>
     <td>${g.priority?tag('P'+g.priority,['','bad','warn',''][g.priority]):'—'}</td><td>${tag(g.result,g.matched?'good':'')}</td><td>${money(g.cleared)}</td><td>${money(g.posted)}</td><td>${money(g.delta)}</td></tr>`).join('')}</table>
    ${shown.length?'':'<p>No groups in this filter.</p>'}</div>`
  }
@@ -94,7 +94,7 @@ const recon=(()=>{
   if(idx>=0)go(4,idx)
   else {go(8);alert('No matching Gold record. Inspect the source rows in this queue.')}
  }
- return {open,execute,source,apply,save,inspect,retry:()=>execute(current?.config||{},true),
+ return {caseFor:i=>ops.jump(current.groups[i].ref,snapshot),open,execute,source,apply,save,inspect,retry:()=>execute(current?.config||{},true),
   change:n=>{snapshot=n;execute(current.config)},filter:value=>{scope=value;render()},
   restore:i=>{if(i!=='')execute(history[i].config)}}
 })()
