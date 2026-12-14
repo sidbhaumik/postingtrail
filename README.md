@@ -20,3 +20,7 @@ node --check prototype/manage.js
 ```
 
 The workflow on push and pull request runs isolated tests without workspace credentials. Real Databricks calls and browser checks are separate. See the [management guide](prototype/README.md#management-workspace) for draft review and publication.
+
+## Reconciliation Engine 2.0
+
+[Launch the rule simulator](http://127.0.0.1:8765/#engine) or [read the matching and controls guide](docs/product/engine-v2.md). The simulator uses independent Databricks clearing and posting feeds. A separate example set demonstrates split and combined transactions, reversals, duplicates and orphan postings.
