@@ -4,12 +4,12 @@ const ops=(()=>{
   sessionStorage.setItem(token,location.hash.slice(5))
   history.replaceState(null,'','#cases')
  }
- let state,ref='',filter='Active',selectedRun=1,timer,serial=0
+ let scale=false,state,ref='',filter='Active',selectedRun=1,timer,serial=0
  const local=t=>new Date(t).toLocaleString()
  const due=c=>Math.ceil((Date.parse(c.due)-Date.now())/60000)
  const time=c=>c.status==='Closed'?'Closed':due(c)<=0?tag(-due(c)+'m overdue','bad'):tag(due(c)+'m left',due(c)<30?'warn':'good')
  async function api(body){
-  const res=await fetch('/api/cases',{method:'POST',headers:{'Content-Type':'application/json','X-Ops-Key':sessionStorage.getItem(token)||''},body:JSON.stringify(body)})
+  const res=await fetch('/api/cases',{method:'POST',headers:{'Content-Type':'application/json','X-Ops-Key':sessionStorage.getItem(token)||''},body:JSON.stringify({...body,source:scale?"scale":"demo"})})
   const data=await res.json()
   if(!res.ok)throw Error(data.error)
   return data
@@ -44,7 +44,7 @@ const ops=(()=>{
   const available=c.status!=='Closed'&&(own||checker)
   const button=(op,label)=>`<button class="${['submit','approve'].includes(op)?'primary':''}" value="${op}">${label}</button>`
   return `<div class=box><section><h2>${esc(c.ref)} · ${esc(c.result)}</h2><button onclick="ops.open()">Back to queue</button></section>
-   <p>Run 0${c.run} · ${esc(c.batch)} · Rule ${esc(c.rules)} · ${tag(c.status)} ${c.escalated?tag('Escalated','bad'):''}</p>
+   <p>${scale?'Historical':'Run 0'+c.run} · ${esc(c.batch)} · Rule ${esc(c.rules)} · ${tag(c.status)} ${c.escalated?tag('Escalated','bad'):''}</p>
    <p>Cleared ${money(c.cleared)} · Posted ${money(c.posted)} · Owner ${c.owner} · Due ${local(c.due)} ${time(c)}</p>
    <p>${esc(c.records.join(' · '))}</p><button onclick="ops.evidence()">Transaction 360° →</button>
    ${c.reason?'<p>Submitted by '+c.maker+' · '+esc(c.reason)+'</p>':''}
@@ -72,11 +72,11 @@ const ops=(()=>{
   const metrics=[['Active cases',active.length,'Assigned automatically'],['Awaiting review',sets.Review.length,'Independent checker'],['Overdue',late.length,escalated.length+' escalated'],['Closed',closed.length,closed.filter(c=>c.closed<=c.due).length+' within SLA']]
   const analyst=['jordan','maya'].includes(state.user)
   view.innerHTML=`<section><div><h1>Case operations</h1><p>PostgreSQL · ${state.user} · Synthetic cases</p></div>
-   <div class=row><button onclick="ops.refresh()">Refresh</button>${state.user==='reader'?'':`<button onclick="sessionStorage.removeItem('rq-ops');location.reload()">Sign out</button>`}</div></section>
+   <div class=row><button onclick="ops.toggle()">${scale?"Show replay":"Show history"}</button><button onclick="ops.refresh()">Refresh</button>${state.user==='reader'?'':`<button onclick="sessionStorage.removeItem('rq-ops');location.reload()">Sign out</button>`}</div></section>
    <div class=stats>${metrics.map(([k,n,sub])=>`<div class=box>${k}<b>${n}</b><small>${sub}</small></div>`).join('')}</div>
    <div class=box><section><b>Active workload　 Jordan · ${state.workload.jordan}　 Maya · ${state.workload.maya}</b>
-   ${analyst?`<div class=row><select aria-label="Import run" onchange="ops.choose(+this.value)">${[1,2,3].map(i=>`<option value="${i}" ${i===selectedRun?'selected':''}>Run 0${i}</option>`).join('')}</select><button class=primary onclick="ops.act('import')">Sync exceptions</button></div>`:'<small>Analysts sync new exceptions.</small>'}</section>
-   <small>Default rules only · Sync updates all active cases. Newer evidence returns pending reviews to the analyst.</small><p role=status id=caseNotice></p></div>
+   ${scale?'<b>90-day history</b>':analyst?`<div class=row><select aria-label="Import run" onchange="ops.choose(+this.value)">${[1,2,3].map(i=>`<option value="${i}" ${i===selectedRun?'selected':''}>Run 0${i}</option>`).join('')}</select><button class=primary onclick="ops.act('import')">Sync exceptions</button></div>`:'<small>Analysts sync new exceptions.</small>'}</section>
+   <small>${scale?'History syncs on workbench load. Changed decisions reopen active reviews.':'Default rules only · Sync updates all active cases. Newer evidence returns pending reviews to the analyst.'}</small><p role=status id=caseNotice></p></div>
    ${selected?detail(selected):`<div class=box>${ref?'<p>No case for '+esc(ref)+' yet.</p>':''}
     <section><h2>Work queue</h2><select aria-label="Case filter" onchange="ops.filter(this.value)">${Object.keys(sets).map(s=>`<option ${filter===s?'selected':''}>${s}</option>`).join('')}</select></section>
     <table><tr><th>Reference</th><th>Exception</th><th>Owner</th><th>Status</th><th>SLA</th></tr>
@@ -86,6 +86,7 @@ const ops=(()=>{
  }
  async function evidence(){
   const c=state.cases.find(c=>c.ref===ref)
+  if(scale)return archiveDesk.jump(ref.slice(4))
   run=c.run-1
   if(!snapshots){page=0;await load()}
   if(!snapshots)return
@@ -94,9 +95,10 @@ const ops=(()=>{
   else go(9)
  }
  function jump(target,r){
+  scale=target.startsWith('S90:')
   go(9)
   open(target,r)
  }
- return {open,act,evidence,jump,refresh:()=>open(ref,selectedRun),choose:r=>selectedRun=r,
+ return {toggle:()=>{scale=!scale;open()},open,act,evidence,jump,refresh:()=>open(ref,selectedRun),choose:r=>selectedRun=r,
   select:i=>{ref=state.cases[i].ref;render()},filter:s=>{filter=s;render()}}
 })()

@@ -66,7 +66,10 @@ def validate(raw, facts):
 
 
 def investigate(profile,question,row,guides=()):
-    facts = sources(row)
+    return explain(profile,question,sources(row),guides)
+
+
+def explain(profile,question,facts,guides):
     for i,g in enumerate(guides,1):
         facts[f'guide{i}'] = (f"{g['doc']} · {g['version']} effective {g['effective']} · "
                               f"{g['title']} / {g['heading']} §{g['part']} · {g['body']}")

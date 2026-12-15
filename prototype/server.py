@@ -10,6 +10,7 @@ from copilot import investigate
 from engine import Engine
 from scale_metrics import metrics
 from executive import report, briefing
+from archive import Archive
 from operations import Desk, Conflict
 from management import Workspace, LOCKED
 slots = BoundedSemaphore(2)
@@ -25,6 +26,7 @@ desk=Desk() if args.cases else None
 if desk:
     desk.monitor()
 workspace=Workspace(args)
+archive=Archive(args,desk,workspace)
 engine=Engine(args)
 lock = Lock()
 cache = None
@@ -69,13 +71,30 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get('Origin') != 'http://'+host or
                 self.headers.get_content_type() != 'application/json'):
             return self.send_error(403)
-        if self.path not in ('/api/investigate','/api/search','/api/engine','/api/scale','/api/executive','/api/cases','/api/knowledge'):
+        if self.path not in ('/api/archive','/api/investigate','/api/search','/api/engine','/api/scale','/api/executive','/api/cases','/api/knowledge'):
             return self.send_error(404)
         try:
             size = int(self.headers.get('Content-Length',0))
             if not 0<size<=(2900000 if self.path=='/api/knowledge' else 4096):
                 return self.send_error(413)
             req = json.loads(self.rfile.read(size))
+            if self.path=='/api/archive':
+                if not slots.acquire(blocking=False):
+                    return self.reply(dict(error='Busy. Retry shortly.'),429)
+                try:
+                    user=desk.keys.get(self.headers.get('X-Ops-Key'),'reader') if desk else 'reader'
+                    return self.reply(archive.action(req,user))
+                except Conflict as exc:
+                    return self.reply(dict(error=str(exc)),409)
+                except PermissionError:
+                    return self.reply(dict(error='Checker required.'),403)
+                except (ValueError,TypeError,KeyError,AttributeError):
+                    return self.reply(dict(error='Check filters or transaction reference.'),400)
+                except Exception as exc:
+                    print(type(exc).__name__,flush=True)
+                    return self.reply(dict(error='Check warehouse and case database. Reload to verify saved rules.'),503)
+                finally:
+                    slots.release()
             if self.path=='/api/scale':
                 try:
                     return self.reply(metrics(args))
@@ -110,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     replay=None
                     if req['op']=='import':
-                        if user not in ('jordan','maya'):
+                        if req.get('source')=='scale' or user not in ('jordan','maya'):
                             raise PermissionError('Analyst access required.')
                         replay=engine.execute(dict(run=req['run']))
                     return self.reply(desk.perform(user,req,replay))
@@ -201,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
                 print(exc,flush=True)
                 return self.send_error(503)
             mime = 'application/json'
-        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/operations.js','/executive.js','/scale.js'):
+        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/operations.js','/executive.js','/scale.js','/archive.js'):
             name = self.path[1:] or 'index.html'
             data = (ROOT/name).read_bytes()
             mime = 'text/javascript' if name.endswith('.js') else 'text/html'

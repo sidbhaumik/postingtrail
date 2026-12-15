@@ -64,7 +64,7 @@ class Desk:
         if op not in ('list','tick'):
             allowed={'assign','approve','return','escalate'} if user=='checker' else (
                 {'import','submit','note','escalate'} if user in ANALYSTS else set())
-            if op not in allowed:
+            if op not in allowed and not (user=='system' and op=='import' and req.get('source')=='scale'):
                 raise PermissionError('Operation unavailable for this role.')
         with self.connection() as db:
             # Serialize the demo queue, including least-loaded assignment and SLA ticks.
@@ -72,7 +72,10 @@ class Desk:
             now=self.clock()
             stamp=now.isoformat()
             cases={}
-            for ref,version,event in db.execute('SELECT ref,version,data FROM rq_case_events ORDER BY ref,version'):
+            events=db.execute('''SELECT ref,version,data FROM rq_case_events
+                                 WHERE %s OR (left(ref,4)='S90:')=%s ORDER BY ref,version''',
+                              (op=='tick',req.get('source')=='scale'))
+            for ref,version,event in events:
                 case=cases.setdefault(ref,dict(ref=ref,events=[]))
                 case.update(event['state'],version=version)
                 case['events'].append(event)
@@ -107,6 +110,8 @@ class Desk:
                                   priority=g['priority'],created=stamp,escalated=False,
                                   due=(now+timedelta(minutes=SLA[g['priority']])).isoformat())
                         cases[ref]=case
+                    elif user=='system' and case['result']==g['result']:
+                        continue
                     elif replay['run']<=case['run'] or case['status']=='Closed':
                         continue
                     else:

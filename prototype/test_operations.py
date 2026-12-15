@@ -84,3 +84,34 @@ class Cases(unittest.TestCase):
         for cmd in ('DELETE FROM rq_case_events','UPDATE rq_case_events SET version=12','TRUNCATE rq_case_events'):
             with self.assertRaises(psycopg.errors.RaiseException),self.connection() as db:
                 db.execute(cmd)
+
+    def test_history_isolation_and_versioning(self):
+        from archive import Archive,DEFAULT,rules
+        from unittest.mock import Mock
+        archive=Archive(None,self.desk,None)
+        archive.query=Mock(return_value=[])
+        def rows(src,where):
+            for i in range(820):
+                decision='missing' if i<550 else ('rule_review' if 'rule_review' in src else 'split')
+                yield dict(purchase_ref=f'TXN-{i}',business_date='2026-12-12',
+                           cleared=1000,posted=0 if i<550 else 1000,decision=decision,
+                           evidence=[dict(eid='C-1',side='C')])
+        archive.rows=rows
+        def queue():
+            return self.call('reader',dict(op='list',source='scale'))['cases']
+        archive.action(dict(op='list'),'reader')
+        self.assertEqual(len(queue()),550)
+        archive.synced=None
+        archive.action(dict(op='list'),'reader')
+        self.assertEqual(sum(c['version'] for c in queue()),550)
+        save=dict(op='save',settings=dict(DEFAULT,split=False),version=1)
+        with self.assertRaises(PermissionError):
+            archive.action(save,'jordan')
+        archive.action(save,'checker')
+        self.assertEqual(len(queue()),820)
+        self.assertEqual(rules(self.desk,'reader',dict(op='list')),(2,save['settings']))
+        with self.assertRaises(Conflict):
+            archive.action(save,'checker')
+        archive.action(dict(save,settings=DEFAULT,version=2),'checker')
+        self.assertEqual(sum(c['matched'] for c in queue()),270)
+        self.assertEqual(len(self.call('reader',dict(op='list'))['cases']),5)

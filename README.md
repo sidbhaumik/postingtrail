@@ -35,4 +35,14 @@ The workflow on push and pull request runs isolated tests without workspace cred
 
 ## Databricks scale benchmark
 
-[Deploy the on-demand Lakeflow Job](platform90/README.md) to replay 108,000 purchases in Spark, isolate invalid records, verify daily financial controls and test retry behavior. [View platform metrics](http://127.0.0.1:8765/#platform) after the verification run succeeds. The benchmark stays separate from the operational case queue.
+[Deploy the on-demand Lakeflow Job](platform90/README.md) to replay 108,000 purchases in Spark, isolate invalid records, verify daily financial controls and test retry behavior. [View platform metrics](http://127.0.0.1:8765/#platform) after the verification run succeeds. The historical case queue is isolated from the three-run replay.
+
+## Historical investigations
+
+Open [90-day history](http://127.0.0.1:8765/#history) after the benchmark completes. Use the [case desk startup instructions](docs/product/operations.md) for PostgreSQL and role access. Without `--cases`, history uses the default rules and the queue is unavailable.
+
+- Search by reference fragment or exact numeric account or merchant ID. Databricks returns 25 groups per page. Executive trends respect the current filters. Select a date to drill into its groups. Absolute differences sum the magnitude of each group’s cleared less posted amount, independently of net variance.
+- Open a reference for signed clearing and posting events. Copilot retrieves supplemental guidance as of the business date. Early dates can have no eligible policy. This dataset has no authorization, cardholder or merchant name records.
+- With cases enabled, the first history request per server and rule revision imports exceptions from the fixed 108,090-group benchmark. The default queue starts with 550 cases. References begin with `S90:`. SLA clocks start at import. Absolute differences of $500 or more get P1 and the rest get P2. Use **Show history** in Cases to switch queues.
+- A checker can publish new acceptance rules for splits, combined transactions and reversals with reposts. Historical decisions overlay immutable Gold results. Revisions persist in PostgreSQL. Changes to an active case’s decision return it to Open for review. Closed cases remain closed. Rule publication commits before synchronization, so reload history after an interruption to retry the import. Run one local server per database.
+- With Playwright and Chrome installed, run `node prototype/archive-smoke.cjs` against the running server with default rules. It exercises live reads, a model request and the case round trip. Add `--fixture` to intercept the historical and case APIs in the test browser. The application never substitutes fixture responses when the warehouse is unavailable.
