@@ -28,3 +28,7 @@ The workflow on push and pull request runs isolated tests without workspace cred
 ## Case operations
 
 [Start the PostgreSQL case desk](docs/product/operations.md) for balanced assignment, independent resolution review, evidence history and SLA monitoring. [Open the running queue](http://127.0.0.1:8765/#cases).
+
+## Executive analytics
+
+[Open the executive workspace](http://127.0.0.1:8765/#executive) to compare the three intraday Gold snapshots, inspect merchants and investigate overdue cases. [Metric definitions and briefing scope](docs/product/executive.md).

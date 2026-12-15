@@ -24,3 +24,4 @@ jobs:
       - run: python -m unittest discover -s prototype
       - run: node --check prototype/manage.js && node --check prototype/panel.js && node --check prototype/engine.js && node --check prototype/engine-smoke.cjs
       - run: node --check prototype/operations.js && node --check prototype/cases-smoke.cjs
+      - run: node --check prototype/executive.js && node --check prototype/executive-smoke.cjs

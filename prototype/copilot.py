@@ -38,8 +38,8 @@ def sources(row):
     }
 
 
-def invoke(profile, question, facts):
-    body = dict(messages=[dict(role='system', content=SYSTEM),
+def invoke(profile, question, facts, system=SYSTEM):
+    body = dict(messages=[dict(role="system", content=system),
                 dict(role='user',content=json.dumps(dict(question=question,evidence=facts)))],
                 max_tokens=3200,reasoning_effort='low')
     with NamedTemporaryFile(mode='w') as f:
