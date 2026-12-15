@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Lock, BoundedSemaphore
 from copilot import investigate
 from engine import Engine
+from scale_metrics import metrics
 from executive import report, briefing
 from operations import Desk, Conflict
 from management import Workspace, LOCKED
@@ -68,13 +69,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get('Origin') != 'http://'+host or
                 self.headers.get_content_type() != 'application/json'):
             return self.send_error(403)
-        if self.path not in ('/api/investigate','/api/search','/api/engine','/api/executive','/api/cases','/api/knowledge'):
+        if self.path not in ('/api/investigate','/api/search','/api/engine','/api/scale','/api/executive','/api/cases','/api/knowledge'):
             return self.send_error(404)
         try:
             size = int(self.headers.get('Content-Length',0))
             if not 0<size<=(2900000 if self.path=='/api/knowledge' else 4096):
                 return self.send_error(413)
             req = json.loads(self.rfile.read(size))
+            if self.path=='/api/scale':
+                try:
+                    return self.reply(metrics(args))
+                except Exception as exc:
+                    print(type(exc).__name__,flush=True)
+                    return self.send_error(503)
             if self.path=='/api/executive':
                 selected=req.get('run')
                 if type(selected) is not int or selected not in (1,2,3):
@@ -194,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
                 print(exc,flush=True)
                 return self.send_error(503)
             mime = 'application/json'
-        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/operations.js','/executive.js'):
+        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/operations.js','/executive.js','/scale.js'):
             name = self.path[1:] or 'index.html'
             data = (ROOT/name).read_bytes()
             mime = 'text/javascript' if name.endswith('.js') else 'text/html'

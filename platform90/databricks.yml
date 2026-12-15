@@ -1,0 +1,24 @@
+bundle:
+  name: reconiq_scale
+targets:
+  demo:
+    default: true
+resources:
+  jobs:
+    scale:
+      name: Reconiq Scale 90
+      tags:
+        aidevkit_project: ai-dev-kit
+        product: reconiq
+      performance_target: STANDARD
+      max_concurrent_runs: 1
+      timeout_seconds: 2400
+      parameters:
+        - name: mode
+          default: verify
+      tasks:
+        - task_key: load_reconcile_validate
+          notebook_task:
+            notebook_path: ./replay.py
+            base_parameters:
+              job_run: "{{job.run_id}}"

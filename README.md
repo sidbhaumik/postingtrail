@@ -32,3 +32,7 @@ The workflow on push and pull request runs isolated tests without workspace cred
 ## Executive analytics
 
 [Open the executive workspace](http://127.0.0.1:8765/#executive) to compare the three intraday Gold snapshots, inspect merchants and investigate overdue cases. [Metric definitions and briefing scope](docs/product/executive.md).
+
+## Databricks scale benchmark
+
+[Deploy the on-demand Lakeflow Job](platform90/README.md) to replay 108,000 purchases in Spark, isolate invalid records, verify daily financial controls and test retry behavior. [View platform metrics](http://127.0.0.1:8765/#platform) after the verification run succeeds. The benchmark stays separate from the operational case queue.
