@@ -1,7 +1,8 @@
 """Create a fresh allowlisted deployment tree. Never sync the working directory."""
 from pathlib import Path
 import shutil
-import sys
+import argparse
+import re
 
 ROOT=Path(__file__).resolve().parent
 FILES="""archive.py archive.js copilot.py engine.py engine.js engine.sql executive.py executive.js
@@ -9,14 +10,20 @@ knowledge.py operations.py panel.js policies.js scale.js scale_metrics.py platfo
 snapshot.sql documents/CTL-302.md documents/EVD-301.md documents/REV-303.md""".split()
 
 
-def stage(dest):
+def stage(dest, lakebase=None):
+    if lakebase and not re.fullmatch(r'projects/[a-z0-9-]+/branches/[a-z0-9-]+/endpoints/[a-z0-9-]+',lakebase):
+        raise ValueError('Expected a Lakebase endpoint resource path')
     dest.mkdir(mode=0o700)
     src=ROOT.parent/'prototype'
-    for folder,names in [(ROOT,['app.py','app.yaml','requirements.txt','workspace.js']),(src,FILES)]:
+    for folder,names in [(ROOT,['app.py','lakebase_store.py','app.yaml','requirements.txt','workspace.js']),(src,FILES)]:
         for name in names:
             target=dest/name
             target.parent.mkdir(exist_ok=True)
             shutil.copyfile(folder/name,target)
+    if lakebase:
+        with (dest/'app.yaml').open('a') as config:
+            config.write('  - name: LAKEBASE_ENDPOINT\n    value: "'+lakebase+'"\n')
+            config.write('  - name: RECONIQ_ACTIVITY\n    value: "enabled"\n')
     html=(src/'index.html').read_text().replace('governance.js','workspace.js')
     for name in ['operations.js','manage.js']:
         html=html.replace(f'<script src="{name}"></script>','')
@@ -25,4 +32,8 @@ def stage(dest):
 
 
 if __name__=='__main__':
-    stage(Path(sys.argv[1]))
+    parser=argparse.ArgumentParser()
+    parser.add_argument('dest',type=Path)
+    parser.add_argument('--lakebase',metavar='ENDPOINT')
+    args=parser.parse_args()
+    stage(args.dest,args.lakebase)

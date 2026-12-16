@@ -13,6 +13,23 @@ const governance={
     <button class=primary onclick="go(12)">Explore 90-day history</button> <button onclick="go(0)">Open issuer replay</button></div>
     <div class=box><h2>Available workflows</h2><p>Inspect clearing and posting evidence, run matching simulations and ask Copilot about synthetic transactions.</p>
     <p>Case management, rule publication, policy uploads and the local audit ledger are disabled here.</p></div>`
+   if(user.activity){
+    const section=document.createElement('div')
+    section.className='box'
+    section.innerHTML='<h2>My recent activity</h2><p role=status>Reading Lakebase…</p>'
+    view.append(section)
+    try{
+     const response=await fetch('/api/activity')
+     if(!response.ok)throw Error()
+     const {events}=await response.json()
+     section.innerHTML=`<section><h2>My recent activity</h2>${tag('Lakebase','good')}</section>
+      <p>Latest 20 data requests · Local time · HTTP status reflects the request outcome. Pending means no completion was recorded.</p>
+      ${events.length?`<table><tr><th>Time</th><th>Resource</th><th>Action</th><th>Status</th></tr>
+      ${events.map(e=>`<tr><td>${new Date(e.time).toLocaleString()}</td><td>${esc(e.resource)}</td><td>${esc(e.operation)}</td><td>${tag(e.status||'Pending',!e.status?'warn':e.status>=400?'bad':'good')}</td></tr>`).join('')}</table>`:'<p>No activity yet. Open a report to record your first request.</p>'}`
+    }catch{
+     section.innerHTML='<h2>My recent activity</h2><p>Lakebase unavailable. Data requests are paused.</p><button onclick="governance.open()">Retry</button>'
+    }
+   }
   }catch{
    if(page===13)view.innerHTML='<h1>Workspace access unavailable</h1><p>Sign in through Databricks Apps and grant the requested user scopes.</p><button onclick="governance.open()">Retry</button>'
   }

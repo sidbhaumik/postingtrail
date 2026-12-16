@@ -1,4 +1,5 @@
 """Read-only Databricks Apps entrypoint. Only run behind the Apps identity proxy."""
+from contextlib import asynccontextmanager
 import hashlib
 import json
 import os
@@ -11,6 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from lakebase_store import Activity
 from archive import Archive
 from copilot import investigate
 from engine import Engine
@@ -21,7 +23,24 @@ from scale_metrics import metrics
 ROOT=Path(__file__).parent
 ASSETS={'index.html','engine.js','panel.js','archive.js','executive.js','scale.js','workspace.js'}
 READS={'archive','scale','engine','executive','investigate','search'}
-app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
+activity=Activity() if os.getenv('RECONIQ_ACTIVITY')=='enabled' else None
+
+
+@asynccontextmanager
+async def lifespan(application):
+    if activity is not None:
+        try:
+            await run_in_threadpool(activity.setup)
+            print('Lakebase activity schema ready',flush=True)
+        except Exception as exc:
+            # Keep the identity page available. Data requests retry setup and fail closed.
+            missing=[key for key in ('LAKEBASE_ENDPOINT','PGHOST','PGUSER','PGDATABASE') if not os.getenv(key)]
+            print('Lakebase setup failed',type(exc).__name__,getattr(exc,'sqlstate',None),
+                  'missing settings',missing,flush=True)
+    yield
+
+
+app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 
 
 def identity(headers):
@@ -97,6 +116,31 @@ def read(action,body,token):
     return dict(result,hits=hits,revision=revision)
 
 
+def dispatch(name,action,body,token):
+    if activity is None:
+        return read(action,body,token)
+    if action=='archive' and body.get('op') not in ('list','detail','summary','ask'):
+        raise PermissionError()
+    try:
+        event=activity.start(name,action,body)
+    except Exception:
+        return JSONResponse({'error':'Activity unavailable. Request blocked.'},503)
+    try:
+        result=read(action,body,token)
+    except PermissionError:
+        result=JSONResponse({'error':'Access denied.'},403)
+    except (KeyError,ValueError,TypeError,AttributeError):
+        result=JSONResponse({'error':'Invalid request or unavailable record.'},400)
+    except Exception:
+        result=JSONResponse({'error':'Check SQL warehouse and workspace permissions.'},503)
+    try:
+        activity.record(event,getattr(result,'status_code',200))
+    except Exception:
+        # A missing completion remains visible, without exposing the payload.
+        print('Activity completion unavailable',flush=True)
+    return result
+
+
 @app.middleware('http')
 async def protect(request,call_next):
     response=await call_next(request)
@@ -110,7 +154,13 @@ async def api(action:str,request:Request):
     try:
         name,token=identity(request.headers)
         if request.method=='GET' and action=='whoami':
-            return dict(name=name,operations='reader',knowledge='reader',hosted=True)
+            return dict(name=name,operations='reader',knowledge='reader',hosted=True,
+                        activity=activity is not None)
+        if request.method=='GET' and action=='activity' and activity is not None:
+            try:
+                return dict(events=await run_in_threadpool(activity.recent,name))
+            except Exception:
+                return JSONResponse({'error':'Activity unavailable.'},503)
         body={}
         if request.method=='POST':
             if action not in READS or request.headers.get('content-type','').split(';')[0]!='application/json':
@@ -125,7 +175,7 @@ async def api(action:str,request:Request):
                 raise ValueError()
         elif action!='snapshot':
             raise PermissionError()
-        return await run_in_threadpool(read,action,body,token)
+        return await run_in_threadpool(dispatch,name,action,body,token)
     except PermissionError:
         return JSONResponse({'error':'Workspace sign-in, consent or access required.'},403)
     except (KeyError,ValueError,TypeError,AttributeError):

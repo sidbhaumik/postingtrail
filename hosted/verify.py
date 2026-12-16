@@ -32,3 +32,20 @@ with patch.dict(os.environ,{'DATABRICKS_HOST':'https://example.invalid',
             assert not result['queue'] and result['rows']==[]
     assert tokens==['Bearer first','Bearer second']
 print('Staged resources and isolated SQL authorization passed')
+
+# Enabled activity must use the proxy identity and fail closed before any data read.
+with patch.object(app,'activity') as audit,patch.object(app,'read') as read:
+    audit.start.return_value=('request','reader','archive','list')
+    read.return_value={'rows':[]}
+    request={'op':'list','actor':'someone-else'}
+    assert app.dispatch('reader','archive',request,'fixture')=={'rows':[]}
+    audit.start.assert_called_once_with('reader','archive',request)
+    audit.record.assert_called_once_with(audit.start.return_value,200)
+    read.side_effect=RuntimeError('private')
+    assert app.dispatch('reader','archive',request,'fixture').status_code==503
+    audit.record.assert_called_with(audit.start.return_value,503)
+    read.reset_mock()
+    audit.start.side_effect=RuntimeError('offline')
+    assert app.dispatch('reader','archive',request,'fixture').status_code==503
+    read.assert_not_called()
+print('Hosted activity identity and failure handling passed')

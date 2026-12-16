@@ -30,3 +30,4 @@ jobs:
       - run: node --check prototype/governance.js && node --check prototype/governance-smoke.cjs
       - run: node --check hosted/workspace.js && node --check hosted/smoke.cjs
       - run: python hosted/stage.py "$RUNNER_TEMP/reconiq" && python -m compileall -q "$RUNNER_TEMP/reconiq"
+      - run: python hosted/stage.py --lakebase projects/test/branches/production/endpoints/primary "$RUNNER_TEMP/reconiq-ops" && python -m compileall -q "$RUNNER_TEMP/reconiq-ops"

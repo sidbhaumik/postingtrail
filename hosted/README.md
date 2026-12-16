@@ -55,3 +55,16 @@ Use the synthetic benchmark with default rules. Run these checks after a hosted 
 | Data platform | 108,090 groups, 550 open, 90 quarantined events |
 
 Missing and unlinked history groups use a record-based summary. Questions still drive dated policy retrieval. A missing event contributes zero to aggregate controls but must never be displayed as a zero-dollar event. Review model claims against the actual transaction evidence and distinguish procedural conditions from observed facts.
+
+## Lakebase activity
+
+The first operational feature is **Workspace access → My recent activity**. When enabled, the app records the signed-in identity, request ID, time, report or investigation action, and HTTP outcome. A user sees only their own last 20 data requests. The app does not copy questions, tokens, query results, transaction IDs or policy content into this table. User identity is personal data. No automatic retention policy has been configured.
+
+1. Attach a Lakebase Autoscaling Postgres resource with `CAN_CONNECT_AND_CREATE` to the approved branch and database. Preserve the SQL resource and delegated scopes. Use the resource’s actual database ID, which may differ from the PostgreSQL name.
+2. Stage with `python hosted/stage.py --lakebase projects/reconiq-ops/branches/production/endpoints/primary "$stage"` using a fresh directory. The endpoint name is non-secret. The binding provides PGHOST, PGUSER and PGDATABASE. Do not pass a local DSN or a reusable password.
+3. Run the staged verifier and deploy as above. The application service principal creates and owns `reconiq_ops.activity`. Do not initialize that schema as a developer. Database credentials are minted for each new connection. Gold and model requests still use the signed-in user's token.
+4. Check the app logs for `Lakebase activity schema ready`. Open History, return to Workspace access, and verify the archive list event survives a reload. Verify isolation with separate users before broadening access.
+
+Once enabled, an unavailable activity store blocks data reads before dispatch. A missing completion event appears as pending. The identity page remains available. The ledger covers accepted data operations only. A database owner can alter its append-only protections. Business data stays read-only in the hosted release. This feature does not migrate local cases, rules or knowledge publications.
+
+For a deliberate read-only release without activity recording, omit the Lakebase argument when staging. Redeploying the previous package leaves the Lakebase database intact.
