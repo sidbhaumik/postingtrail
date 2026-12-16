@@ -1,0 +1,142 @@
+"""Read-only Databricks Apps entrypoint. Only run behind the Apps identity proxy."""
+import hashlib
+import json
+import os
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+from databricks.sdk.core import ApiClient, Config
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from archive import Archive
+from copilot import investigate
+from engine import Engine
+from executive import report, briefing
+from knowledge import Library, sql
+from scale_metrics import metrics
+
+ROOT=Path(__file__).parent
+ASSETS={'index.html','engine.js','panel.js','archive.js','executive.js','scale.js','workspace.js'}
+READS={'archive','scale','engine','executive','investigate','search'}
+app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
+
+
+def identity(headers):
+    name=headers.get('x-forwarded-email') or headers.get('x-forwarded-user')
+    token=headers.get('x-forwarded-access-token')
+    if not name or not token or not name.strip() or not token.strip():
+        raise PermissionError()
+    return name,token
+
+
+def transport(token):
+    # Explicit per-request auth. Do not fall back to the app service principal.
+    client=ApiClient(Config(host=os.environ['DATABRICKS_HOST'],token=token,
+                            auth_type='pat',http_timeout_seconds=90,retry_timeout_seconds=10))
+    def call(path,payload=None):
+        try:
+            return client.do('POST' if payload is not None else 'GET',path,body=payload)
+        except Exception:
+            raise OSError('Workspace request unavailable') from None
+    return call
+
+
+def snapshot(args):
+    records=sql(args.profile,args.warehouse,(ROOT/'snapshot.sql').read_text())
+    rows=[json.loads(r[0]) for r in records]
+    refs={r['purchase_ref'] for r in rows}
+    if len(rows)!=360 or len(refs)!=120 or {(r['run_id'],r['purchase_ref']) for r in rows}!={
+            (n,ref) for n in (1,2,3) for ref in refs}:
+        raise RuntimeError('Incomplete replay')
+    digest=hashlib.sha256(json.dumps(sorted(r[0] for r in records)).encode()).hexdigest()
+    return dict(rows=rows,timestamp=time.time(),revision=digest)
+
+
+def read(action,body,token):
+    if action=='archive' and body.get('op') not in ('list','detail','summary','ask'):
+        raise PermissionError()
+    args=SimpleNamespace(profile=transport(token),warehouse=os.environ['DATABRICKS_WAREHOUSE_ID'])
+    library=lambda:Library(args.profile,args.warehouse)
+    if action=='archive':
+        return Archive(args,None,SimpleNamespace(library=library)).action(body,'reader')
+    if action=='scale':
+        return metrics(args)
+    if action=='engine':
+        return Engine(args).execute(body)
+    if action=='snapshot':
+        return snapshot(args)
+    run=body['run']
+    if type(run)!=int or run not in (1,2,3):
+        raise ValueError()
+    data=snapshot(args)
+    if action=='executive':
+        result=report(data,None,run)
+        if body.get('brief') is True:
+            result['brief']=briefing(args.profile,result)
+        return result
+    if body.get('revision')!=data['revision']:
+        return JSONResponse({'error':'Refresh the snapshot.'},409)
+    q=body['question'].strip()
+    if not 0<len(q)<=600:
+        raise ValueError()
+    row,=[r for r in data['rows'] if r['purchase_ref']==body['ref'] and r['run_id']==run]
+    try:
+        index=library()
+        scope=None if action=='search' else {row['policy_id'],'CTL-302','EVD-301','REV-303'}
+        hits=index.search(q,row['as_of'][:10],scope)
+        revision=index.revision
+    except Exception:
+        if action=='search':
+            raise
+        hits,revision=[],None
+    result={} if action=='search' else investigate(args.profile,q,row,
+        [h for h in hits if h['doc']!=row['policy_id']][:2])
+    return dict(result,hits=hits,revision=revision)
+
+
+@app.middleware('http')
+async def protect(request,call_next):
+    response=await call_next(request)
+    response.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+        'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"})
+    return response
+
+
+@app.api_route('/api/{action}',methods=['GET','POST'])
+async def api(action:str,request:Request):
+    try:
+        name,token=identity(request.headers)
+        if request.method=='GET' and action=='whoami':
+            return dict(name=name,operations='reader',knowledge='reader',hosted=True)
+        body={}
+        if request.method=='POST':
+            if action not in READS or request.headers.get('content-type','').split(';')[0]!='application/json':
+                raise PermissionError()
+            raw=bytearray()
+            async for chunk in request.stream():
+                raw.extend(chunk)
+                if len(raw)>4096:
+                    return JSONResponse({'error':'Request too large'},413)
+            body=json.loads(raw)
+            if not isinstance(body,dict):
+                raise ValueError()
+        elif action!='snapshot':
+            raise PermissionError()
+        return await run_in_threadpool(read,action,body,token)
+    except PermissionError:
+        return JSONResponse({'error':'Workspace sign-in, consent or access required.'},403)
+    except (KeyError,ValueError,TypeError,AttributeError):
+        return JSONResponse({'error':'Invalid request or unavailable record.'},400)
+    except Exception:
+        return JSONResponse({'error':'Check SQL warehouse and workspace permissions.'},503)
+
+
+@app.get('/')
+@app.get('/{asset}')
+def static(asset:str='index.html'):
+    if asset not in ASSETS:
+        return JSONResponse({},404)
+    return FileResponse(ROOT/asset)

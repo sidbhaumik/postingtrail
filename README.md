@@ -50,3 +50,7 @@ Open [90-day history](http://127.0.0.1:8765/#history) after the benchmark comple
 ## Security and governance
 
 [Access & audit](http://127.0.0.1:8765/#access) shows the current local roles and permissions. Start the [case desk](docs/product/operations.md) to enable PostgreSQL request logging. Checkers can review API outcomes. See [role rotation, audit boundaries and Databricks deployment checks](docs/product/governance.md).
+
+## Databricks Apps
+
+The [hosted release guide](hosted/README.md) covers user-authorized SQL and model access, the read-only FastAPI entrypoint, staging, testing and deployment. Use the allowlisted package only. Local case credentials and knowledge state must stay on the workstation.

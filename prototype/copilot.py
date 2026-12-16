@@ -42,6 +42,9 @@ def invoke(profile, question, facts, system=SYSTEM):
     body = dict(messages=[dict(role="system", content=system),
                 dict(role='user',content=json.dumps(dict(question=question,evidence=facts)))],
                 max_tokens=3200,reasoning_effort='low')
+    if callable(profile):
+        result=profile(f'/serving-endpoints/{MODEL}/invocations',body)
+        return result['choices'][0]['message']['content']
     with NamedTemporaryFile(mode='w') as f:
         json.dump(body,f)
         f.flush()

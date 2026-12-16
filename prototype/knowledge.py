@@ -17,6 +17,8 @@ TABLE = 'workspace.reconiq.kb_passages_v1'
 
 
 def api(profile, path, payload=None):
+    if callable(profile):
+        return profile(path,payload)
     with NamedTemporaryFile(mode='w') as tmp:
         cmd = ['databricks','api','post' if payload else 'get',path,'--profile',profile,'-o','json']
         if payload:
