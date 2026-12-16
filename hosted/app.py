@@ -1,4 +1,4 @@
-"""Read-only Databricks Apps entrypoint. Only run behind the Apps identity proxy."""
+"""Databricks Apps entrypoint. Only run behind the Apps identity proxy."""
 from contextlib import asynccontextmanager
 import hashlib
 import json
@@ -13,6 +13,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from lakebase_store import Activity
+from cloud_cases import CloudDesk, OPS
+from operations import Conflict
 from archive import Archive
 from copilot import investigate
 from engine import Engine
@@ -26,6 +28,14 @@ READS={'archive','scale','engine','executive','investigate','search'}
 activity=Activity() if os.getenv('RECONIQ_ACTIVITY')=='enabled' else None
 
 
+desk=None
+if activity and os.getenv('RECONIQ_ANALYSTS'):
+    desk=CloudDesk(activity,os.environ['RECONIQ_ANALYSTS'].split(','),
+                   list(filter(None,os.getenv('RECONIQ_CHECKERS','').split(','))))
+    ASSETS.add('operations.js')
+    READS.add('cases')
+
+
 @asynccontextmanager
 async def lifespan(application):
     if activity is not None:
@@ -37,7 +47,12 @@ async def lifespan(application):
             missing=[key for key in ('LAKEBASE_ENDPOINT','PGHOST','PGUSER','PGDATABASE') if not os.getenv(key)]
             print('Lakebase setup failed',type(exc).__name__,getattr(exc,'sqlstate',None),
                   'missing settings',missing,flush=True)
+    if desk:
+        await run_in_threadpool(desk.setup)
+        desk.monitor()
     yield
+    if desk:
+        desk.stop()
 
 
 app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
@@ -48,7 +63,7 @@ def identity(headers):
     token=headers.get('x-forwarded-access-token')
     if not name or not token or not name.strip() or not token.strip():
         raise PermissionError()
-    return name,token
+    return name.strip().lower(),token
 
 
 def transport(token):
@@ -74,13 +89,20 @@ def snapshot(args):
     return dict(rows=rows,timestamp=time.time(),revision=digest)
 
 
-def read(action,body,token):
+def read(action,body,token,name=None):
     if action=='archive' and body.get('op') not in ('list','detail','summary','ask'):
         raise PermissionError()
     args=SimpleNamespace(profile=transport(token),warehouse=os.environ['DATABRICKS_WAREHOUSE_ID'])
+    if action=='cases':
+        if not desk:
+            raise PermissionError()
+        return desk.handle(name,body,args)
     library=lambda:Library(args.profile,args.warehouse)
     if action=='archive':
-        return Archive(args,None,SimpleNamespace(library=library)).action(body,'reader')
+        data=Archive(args,None,SimpleNamespace(library=library)).action(body,'reader')
+        if desk and desk.role(name)!='reader':
+            data.update(queue=True,hosted=True)
+        return data
     if action=='scale':
         return metrics(args)
     if action=='engine':
@@ -92,7 +114,7 @@ def read(action,body,token):
         raise ValueError()
     data=snapshot(args)
     if action=='executive':
-        result=report(data,None,run)
+        result=report(data,desk.executive(name) if desk else None,run)
         if body.get('brief') is True:
             result['brief']=briefing(args.profile,result)
         return result
@@ -117,8 +139,10 @@ def read(action,body,token):
 
 
 def dispatch(name,action,body,token):
+    if action=='cases' and (not desk or not isinstance(body.get('op'),str) or body['op'] not in OPS):
+        raise PermissionError()
     if activity is None:
-        return read(action,body,token)
+        return read(action,body,token,name)
     if action=='archive' and body.get('op') not in ('list','detail','summary','ask'):
         raise PermissionError()
     try:
@@ -126,13 +150,24 @@ def dispatch(name,action,body,token):
     except Exception:
         return JSONResponse({'error':'Activity unavailable. Request blocked.'},503)
     try:
-        result=read(action,body,token)
+        result=read(action,body,token,name)
+    except Conflict:
+        result=JSONResponse({'error':'Case changed. Refresh before acting.'},409)
     except PermissionError:
         result=JSONResponse({'error':'Access denied.'},403)
-    except (KeyError,ValueError,TypeError,AttributeError):
+    except ValueError as exc:
+        if action=='cases' and str(exc) in {
+            'Refresh evidence with a later eligible run first.',
+            'Open case, resolution code and evidence reference required.',
+            'Closed cases are read-only.', 'Already escalated.',
+            'Enter a note up to 1,000 characters and reference up to 200.'}:
+            result=JSONResponse({'error':str(exc)},400)
+        else:
+            result=JSONResponse({'error':'Invalid request or unavailable record.'},400)
+    except (KeyError,TypeError,AttributeError):
         result=JSONResponse({'error':'Invalid request or unavailable record.'},400)
     except Exception:
-        result=JSONResponse({'error':'Check SQL warehouse and workspace permissions.'},503)
+        result=JSONResponse({'error':'Check Lakebase, SQL warehouse and workspace access.'},503)
     try:
         activity.record(event,getattr(result,'status_code',200))
     except Exception:
@@ -154,7 +189,7 @@ async def api(action:str,request:Request):
     try:
         name,token=identity(request.headers)
         if request.method=='GET' and action=='whoami':
-            return dict(name=name,operations='reader',knowledge='reader',hosted=True,
+            return dict(name=name,operations=desk.role(name) if desk else 'reader',knowledge='reader',hosted=True,
                         activity=activity is not None)
         if request.method=='GET' and action=='activity' and activity is not None:
             try:

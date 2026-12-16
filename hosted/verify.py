@@ -8,6 +8,8 @@ sys.path.insert(0,str(Path(sys.argv[1]).resolve()))
 import app
 
 assert not (app.ROOT/'.knowledge').exists()
+assert 'replay_seed.json' not in app.ASSETS
+assert 'operations.py' not in app.ASSETS
 assert not (app.ROOT/'server.py').exists()
 assert all((app.ROOT/name).is_file() for name in app.ASSETS)
 for headers in [{},{'x-forwarded-user':'reader'},{'x-forwarded-access-token':'example'}]:

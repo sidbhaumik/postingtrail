@@ -35,6 +35,9 @@ def connect():
 
 
 class Desk:
+    analysts=ANALYSTS
+    checkers=('checker',)
+
     def __init__(self,connection=connect,clock=lambda:datetime.now(timezone.utc)):
         self.connection=connection
         self.clock=clock
@@ -59,11 +62,11 @@ class Desk:
                 Event().wait(30)
         Thread(target=tick,daemon=True).start()
 
-    def perform(self,user,req,replay=None):
+    def perform(self,user,req,replay=None,*,all_sources=False):
         op=req['op']
         if op not in ('list','tick'):
-            allowed={'assign','approve','return','escalate'} if user=='checker' else (
-                {'import','submit','note','escalate'} if user in ANALYSTS else set())
+            allowed={'assign','approve','return','escalate'} if user in self.checkers else (
+                {'import','submit','note','escalate'} if user in self.analysts else set())
             if op not in allowed and not (user=='system' and op=='import' and req.get('source')=='scale'):
                 raise PermissionError('Operation unavailable for this role.')
         with self.connection() as db:
@@ -74,7 +77,7 @@ class Desk:
             cases={}
             events=db.execute('''SELECT ref,version,data FROM rq_case_events
                                  WHERE %s OR (left(ref,4)='S90:')=%s ORDER BY ref,version''',
-                              (op=='tick',req.get('source')=='scale'))
+                              (op=='tick' or (op=='list' and all_sources),req.get('source')=='scale'))
             for ref,version,event in events:
                 case=cases.setdefault(ref,dict(ref=ref,events=[]))
                 case.update(event['state'],version=version)
@@ -105,7 +108,7 @@ class Desk:
                     if not case:
                         if g['matched']:
                             continue
-                        owner=min(ANALYSTS,key=workload)
+                        owner=min(self.analysts,key=workload)
                         case=dict(ref=ref,events=[],version=0,owner=owner,status='Open',
                                   priority=g['priority'],created=stamp,escalated=False,
                                   due=(now+timedelta(minutes=SLA[g['priority']])).isoformat())
@@ -130,10 +133,10 @@ class Desk:
                 evidence=req.get('evidence','').strip()
                 if not 1<=len(note)<=1000 or len(evidence)>200:
                     raise ValueError('Enter a note up to 1,000 characters and reference up to 200.')
-                if user in ANALYSTS and case['owner']!=user:
+                if user in self.analysts and case['owner']!=user:
                     raise PermissionError('Only the assigned analyst may act.')
                 if op=='assign':
-                    if req.get('owner') not in ANALYSTS or case['status']!='Open':
+                    if req.get('owner') not in self.analysts or case['status']!='Open':
                         raise ValueError('Select an analyst for an open case.')
                     case['owner']=req['owner']
                 if op=='escalate':
@@ -158,4 +161,4 @@ class Desk:
             if op=='tick':
                 return
             result=sorted(cases.values(),key=lambda c:(c['status']=='Closed',not c['escalated'],c['due']))
-            return dict(user=user,cases=result,workload={n:workload(n) for n in ANALYSTS},reasons=REASONS)
+            return dict(user=user,checker=user in self.checkers,analyst=user in self.analysts,cases=result,workload={n:workload(n) for n in self.analysts},reasons=REASONS)

@@ -53,4 +53,6 @@ Open [90-day history](http://127.0.0.1:8765/#history) after the benchmark comple
 
 ## Databricks Apps
 
-The [hosted release guide](hosted/README.md) covers user-authorized SQL and model access, the read-only FastAPI entrypoint, staging, testing and deployment. Use the allowlisted package only. Local case credentials and knowledge state must stay on the workstation.
+The [hosted release guide](hosted/README.md) covers user-authorized SQL and model access, the hosted Lakebase case desk, staging, testing and deployment. Use the allowlisted package only. Local case credentials and knowledge state must stay on the workstation.
+
+[Open cloud cases](https://reconiq-WORKSPACE_ID.aws.databricksapps.com/#cases) to investigate replay and historical exceptions. Workspace analysts record evidence and submit decisions. A separately mapped checker returns or approves them. See the [case deployment and validation guide](hosted/README.md#cloud-case-operations).

@@ -45,8 +45,8 @@ const executive=(()=>{
   ${brief()}
   <div class=box><h2>Merchant exceptions</h2><table><tr><th>Merchant</th><th>Open / total</th><th>Exception rate</th><th>Review value</th></tr>
   ${merchants.map((m,i)=>`<tr><td><button onclick="executive.drill('merchant',${i})">${esc(m.name)} ↗</button></td><td>${m.issues} / ${m.count}</td><td>${rate(m.issues,m.count)}</td><td>${money(m.value)}</td></tr>`).join('')}</table></div>
-  <h2 style="margin:26px 0 0">Current operations</h2><small>PostgreSQL · ${new Date(data.at).toLocaleString()} · Independent of the replay selector</small>
-  ${o?operations(o):window.hosted?'<div class=box>Case metrics are available in the local sandbox.</div>':'<div class=box>Case metrics unavailable. Check PostgreSQL and the --cases option.</div>'}
+  <h2 style="margin:26px 0 0">Current operations</h2><small>${window.cloudCases?'Lakebase · Replay and 90-day queues':'PostgreSQL'} · ${new Date(data.at).toLocaleString()} · Independent of the replay selector</small>
+  ${o?operations(o):window.cloudCases?'<div class=box>Case access required.</div>':window.hosted?'<div class=box>Case metrics are available in the local sandbox.</div>':'<div class=box>Case metrics unavailable. Check PostgreSQL and the --cases option.</div>'}
   <div id=breakdown></div>`
  }
  function operations(o){

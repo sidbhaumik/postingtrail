@@ -7,12 +7,13 @@ const governance={
    if(!response.ok)throw Error()
    const user=await response.json()
    if(page!==13)return
-   view.innerHTML=`<section><h1>Workspace access</h1>${tag('Read only','good')}</section>
+   view.innerHTML=`<section><h1>Workspace access</h1>${tag(user.operations==='reader'?'Read only':'Case '+user.operations,'good')}</section>
     <div class=box><h2>Signed in through Databricks</h2><p>${esc(user.name)}</p>
     <p>Queries use your workspace permissions. Warehouse availability and table grants are checked when you open a report.</p>
     <button class=primary onclick="go(12)">Explore 90-day history</button> <button onclick="go(0)">Open issuer replay</button></div>
     <div class=box><h2>Available workflows</h2><p>Inspect clearing and posting evidence, run matching simulations and ask Copilot about synthetic transactions.</p>
-    <p>Case management, rule publication, policy uploads and the local audit ledger are disabled here.</p></div>`
+    ${user.operations==='reader'?'<p>Your role does not include case management.</p>':`<p>${user.operations==='checker'?'Assign cases, review evidence and approve or return submissions.':'Investigate assigned cases, record evidence and submit resolutions for independent review.'}</p><button class=primary onclick="go(9)">Open case queue</button>`}
+    <p>Rule publication and policy uploads remain disabled here.</p></div>`
    if(user.activity){
     const section=document.createElement('div')
     section.className='box'

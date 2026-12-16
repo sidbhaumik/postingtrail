@@ -32,8 +32,8 @@ const archiveDesk=(()=>{
   <input type=date name=start aria-label="From"><input type=date name=end aria-label="Through">
   <select name=state aria-label="Decision"><option value="">All decisions</option>${outcomes.map(o=>`<option value="${o}">${label(o)}</option>`).join('')}</select>
   <button class=primary>Apply</button></form>
-  <details><summary>Matching rules · v${d.version} · ${d.user} · ${d.queue?'Cases synchronized':'Cases offline'}</summary>
-  <p>Unchecked patterns go to rule review across all 90 days. Only a checker can publish. Existing closed cases stay closed.</p>
+  <details><summary>Matching rules · v${d.version} · ${d.user} · ${d.hosted?'Lakebase cases · Default rules':d.queue?'Cases synchronized':'Cases offline'}</summary>
+  <p>${window.hosted?'Hosted cases use the verified default matching rules.':'Unchecked patterns go to rule review across all 90 days. Only a checker can publish. Existing closed cases stay closed.'}</p>
   <form onsubmit="event.preventDefault();archiveDesk.save(this)">${Object.entries(d.settings).map(([k,v])=>`<label><input type=checkbox name="${k}" ${v?'checked':''} ${d.user==='checker'?'':'disabled'}> Accept ${k}</label>`).join(' ')}
   ${d.user==='checker'?'<button>Publish rules</button>':''}</form></details></div>`
  }

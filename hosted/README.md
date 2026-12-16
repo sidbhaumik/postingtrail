@@ -1,10 +1,10 @@
 # Reconiq on Databricks Apps
 
-This is a read-only deployment of the issuer replay, 90-day history, engine simulator, executive analytics, platform monitoring and Copilot. It requires the Databricks Apps proxy. It must never be reachable directly over a public network. Only the proxy should supply identity and access-token headers. Restrict app access to the intended workspace users.
+Reconiq offers cloud case management and read-only access to the issuer replay, 90-day history, engine simulator, executive analytics, platform monitoring and Copilot. It requires the Databricks Apps proxy. It must never be reachable directly over a public network. Only the proxy should supply identity and access-token headers. Restrict app access to the intended workspace users.
 
 The app requires a forwarded identity and user token on each data request. Each request builds a separate SDK client. It never substitutes the app service principal for a missing token. Users need permission to use the bound warehouse, read the referenced synthetic data and invoke the relevant model endpoints. The workspace identity screen does not prove that the user can query Gold. SQL and model authorization are enforced when accessed.
 
-The hosted app uses the bundled policy corpus revision and history defaults. A missing or incomplete matching vector index can leave supplementary search unavailable. Cases, knowledge publishing, persistent rule edits and the local audit ledger remain local. Do not reuse the local HTTP entrypoint or provision local bearer keys in Apps.
+The hosted app uses the bundled policy corpus revision and history defaults. A missing or incomplete matching vector index can leave supplementary search unavailable. Knowledge publishing, persistent rule edits and the local audit ledger remain local. Do not reuse the local HTTP entrypoint or provision local bearer keys in Apps.
 
 ## Package and test
 
@@ -44,7 +44,7 @@ Use the synthetic benchmark with default rules. Run these checks after a hosted 
 
 | Workflow | Expected result |
 | --- | --- |
-| Workspace access | Current workspace user and read-only access |
+| Workspace access | Current workspace user and configured case role |
 | History → Exceptions → Next | Groups 26–50 of 550 |
 | Executive trends with Exceptions applied | 90 dates, five dates with 25 exceptions, net $9,208.41 and absolute differences $61,480.17 |
 | December 12 → TXN-106800 | One $432.28 clearing, no linked posting. Cutoff and feed completeness unknown |
@@ -65,6 +65,30 @@ The first operational feature is **Workspace access → My recent activity**. Wh
 3. Run the staged verifier and deploy as above. The application service principal creates and owns `reconiq_ops.activity`. Do not initialize that schema as a developer. Database credentials are minted for each new connection. Gold and model requests still use the signed-in user's token.
 4. Check the app logs for `Lakebase activity schema ready`. Open History, return to Workspace access, and verify the archive list event survives a reload. Verify isolation with separate users before broadening access.
 
-Once enabled, an unavailable activity store blocks data reads before dispatch. A missing completion event appears as pending. The identity page remains available. The ledger covers accepted data operations only. A database owner can alter its append-only protections. Business data stays read-only in the hosted release. This feature does not migrate local cases, rules or knowledge publications.
+Once enabled, an unavailable activity store blocks data reads before dispatch. A missing completion event appears as pending. The identity page remains available. The ledger covers accepted data operations only. A database owner can alter its append-only protections. Gold data stays read-only. Activity logging is separate from case history and policy publications.
 
 For a deliberate read-only release without activity recording, omit the Lakebase argument when staging. Redeploying the previous package leaves the Lakebase database intact.
+
+## Cloud case operations
+
+To add the case desk, stage a new release with the existing Lakebase endpoint and role mappings. Supply verified workspace emails at deployment. Repeat each role flag for additional people. Do not commit identity lists or generated deployment folders.
+
+```sh
+stage="$(mktemp -d)/reconiq"
+python hosted/stage.py --lakebase "$ENDPOINT" --analyst "$ANALYST_EMAIL" --checker "$CHECKER_EMAIL" "$stage"
+python -B hosted/verify.py "$stage"
+```
+
+Grant each participant app access separately. App management permission does not confer a case role. Unmapped accounts cannot read or mutate cases. Assigned roles can see both synthetic queues including case amounts and notes through the application. Access to full Gold evidence and Copilot is still governed by that user's workspace privileges. The checker does not need direct database access. The hosted app ignores local role launchers. One account cannot have both roles. Separate people, rather than two accounts controlled by the same person, are needed for organizational independence.
+
+- **Cases** opens the issuer replay. Sync exceptions uses the selected warehouse run with default rules. A newer run refreshes open cases and invalidates outstanding reviews. Older runs and closed cases are skipped.
+- **Show history** opens the separate 90-day queue. The first analyst visit per process verifies the immutable Gold benchmark before importing exceptions. The S90 prefix isolates overlapping references. Automatic assignment balances open workload within each queue. Repeated imports preserve existing events.
+- **Investigation** supports reference search, filters, notes, supporting record IDs and evidence drill-through. Submit an eligible open item with a note, evidence reference and resolution code. Blocked and pending items require updated evidence. Only the assigned analyst can submit.
+- **Review** lets the checker assign an open case, escalate, return a submission with a reason or approve closure. Finalized cases are read-only. A stale version requires a refresh. Reassign active cases before removing a mapped analyst.
+- **Executive** combines both case queues independently of the selected replay snapshot. SLA deadlines run from opening, with P1 at 60 minutes, P2 at 240 minutes and P3 at 480 minutes. A worker escalates due cases while the app is running. On restart or queue access the desk catches up. No off-platform notifications are sent.
+
+### One-time migration
+
+The initial migration used `python hosted/export_replay.py "$stage"` on the reviewed synthetic-only local opening and escalation history. Never run this against real case files. The export is outside the browser asset list and must remain out of Git. The service imports original events, records a migration assignment per open case and writes a revision marker in one transaction. Original timestamps, owners, escalation flags and deadlines remain in the event history. Repeated starts skip that revision. The local database remains independent. **Omit the seed on subsequent releases.**
+
+Run `RQ_TEST_POSTGRES=1 python -m unittest discover -s prototype` with disposable test schemas. In the live app, verify a migrated opening and the event timeline after reload. Have an analyst submit a supported decision and a checker use an independent signed-in session to inspect the evidence, return it for correction or approve closure. Avoid entering unsupported resolutions merely to test the UI.

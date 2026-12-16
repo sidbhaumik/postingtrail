@@ -7,7 +7,12 @@ from uuid import uuid4
 import psycopg
 from psycopg import sql
 
-ACTIONS = {'archive': {'list','detail','ask','summary'},
+if __package__:
+    from .cloud_cases import OPS
+else:
+    from cloud_cases import OPS
+
+ACTIONS = {'cases':OPS,'archive': {'list','detail','ask','summary'},
            'scale': {'read'}, 'engine': {'read'}, 'executive': {'read'},
            'snapshot': {'read'}, 'search': {'read'}, 'investigate': {'read'}}
 DDL = """
@@ -77,7 +82,7 @@ class Activity:
                 (request_id,actor,resource,operation,status) VALUES (%s,%s,%s,%s,%s)""", (*event,status))
 
     def start(self,actor,resource,body):
-        op=body.get('op') if resource=='archive' else 'read'
+        op=body.get('op') if resource in ('archive','cases') else 'read'
         if not isinstance(op,str) or op not in ACTIONS.get(resource,()):
             raise PermissionError('Unknown operation')
         self.setup()

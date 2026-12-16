@@ -49,7 +49,7 @@ async function load(){
   view.innerHTML='<h2>Databricks records unavailable</h2><p>Check warehouse and workspace access.</p><button onclick="load()">Retry</button><button onclick="go(13)">Access</button>'
  }
 }
-function go(p,i=selected){if(window.hosted && [7,9].includes(p))p=13;page=p;history.replaceState(null,'',p===7?'#knowledge':p===8?'#engine':p===9?'#cases':p===10?'#executive':p===11?'#platform':p===12?'#history':p===13?'#access':location.pathname);if(!snapshots&&p<7){load();return}selected=i;query='';filter=-1;investigation=null;draw();scrollTo(0,0)}
+function go(p,i=selected){if(window.hosted && (p===7 || (p===9&&!window.cloudCases)))p=13;page=p;history.replaceState(null,'',p===7?'#knowledge':p===8?'#engine':p===9?'#cases':p===10?'#executive':p===11?'#platform':p===12?'#history':p===13?'#access':location.pathname);if(!snapshots&&p<7){load();return}selected=i;query='';filter=-1;investigation=null;draw();scrollTo(0,0)}
 function change(r){run=+r;investigation=null;draw()}
 function table(rows){
  return rows.length?'<table><thead><tr><th>Transaction</th><th>Merchant</th><th>Card</th><th>Cleared</th><th>Result</th><th>Evidence</th></tr></thead><tbody>'+rows.map(x=>`<tr onclick="go(4,${x.i})"><td><a style="color:inherit" href="#view" onclick="event.preventDefault()">TXN-${x.id}</a></td><td>${x.merchant}</td><td>•• ${x.card}</td><td>${money(x.cents)}</td><td>${tag(reasons[x.status],colors[x.status])}</td><td>Inspect　›</td></tr>`).join('')+'</tbody></table>':'<p>No results. Try another search or run.</p>'
@@ -113,7 +113,7 @@ function draw(){
  document.getElementById('search').placeholder=page===12?'History · reference, account or merchant ID':'Search ID, merchant or card ending ↵'
  if(window.hosted){
   const buttons=nav.querySelectorAll('button')
-  for(const i of [7,9])buttons[i].remove()
+  buttons[7].remove();if(!window.cloudCases)buttons[9].remove()
   buttons[13].lastChild.textContent='Workspace access'
  }
  if(page===13){governance.open();return}
@@ -147,7 +147,7 @@ function draw(){
  ${policyPanel(x)}
  <div class=grid><div class=box><h2>Source evidence · Run 0${run+1}</h2>${evidence.map(([k,v],i)=>`<div class=line><b>[${i+1}] ${k}</b><p>${v}</p></div>`).join('')}<details><summary>Inspect matching logic</summary>Rule v1 · Same issuer, account token, purchase reference and currency. A single posting must agree in cents. Authorization is supporting context. Snapshot taken at ${times[run]} CT.</details></div>
  ${copilotPanel(x)}</div>
- ${window.hosted?'<p>Case operations are available in the local sandbox.</p>':`<div class=box><h2>Case operations</h2><button class=primary onclick="ops.jump(records(run)[selected].purchase_ref,run+1)">Open case history</button><p>Assignment, notes and independent approval are managed in PostgreSQL.</p></div>`}`
+ ${window.hosted&&!window.cloudCases?'<p>Case operations are available in the local sandbox.</p>':`<div class=box><h2>Case operations</h2><button class=primary onclick="ops.jump(records(run)[selected].purchase_ref,run+1)">Open case history</button><p>Assignment, notes and independent approval are managed in PostgreSQL.</p></div>`}`
  }
  if(page===6){
  const batches=[...new Map(rows.map(t=>[t.batch_id,t])).values()]
