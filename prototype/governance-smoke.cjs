@@ -1,0 +1,28 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome'})
+ try{
+  const page=await browser.newPage()
+  page.setDefaultTimeout(10000)
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto('http://127.0.0.1:8765/#access')
+  const restricted=page.getByText(/Only the operations checker/)
+  await restricted.waitFor()
+  const denied=()=>page.evaluate(async()=> (await fetch('/api/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status)
+  assert.equal(await denied(),403)
+  const key=fs.readFileSync(__dirname+'/.knowledge/checker.key','utf8').trim()
+  await page.evaluate(k=>sessionStorage.setItem('rq-ops',k),key)
+  await page.reload()
+  await page.locator('#activity table').waitFor()
+  assert.match(await page.locator('#activity').innerText(),/403/)
+  assert.ok(!(await page.locator('body').innerText()).includes(key))
+  await page.getByText('Clear session roles').click()
+  await restricted.waitFor()
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('rq-ops')),null)
+  assert.deepEqual(errors,[])
+  console.log('Reader denial, checker activity and session clearing passed')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

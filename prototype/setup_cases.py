@@ -1,15 +1,12 @@
-"""Provision local demo secrets once. Never write credentials into Git."""
+"""Provision demo credentials or rotate one role while the server is stopped."""
+import argparse
 from pathlib import Path
-import secrets
+from local_keys import provision
 
-folder=Path(__file__).resolve().parent/'.knowledge'
-folder.mkdir(mode=0o700,exist_ok=True)
-for name in ('postgres','jordan','maya','checker'):
-    path=folder/(name+'.key')
-    if not path.exists():
-        path.write_text(secrets.token_urlsafe(32))
-    path.chmod(0o600)
-    if name!='postgres':
-        launcher=folder/(name+'.html')
-        launcher.write_text(f'<!doctype html><meta name="referrer" content="no-referrer"><a href="http://127.0.0.1:8765/#ops={path.read_text().strip()}">Open Reconiq as {name.title()}</a>')
-        launcher.chmod(0o600)
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--rotate',choices=('jordan','maya','checker','author','reviewer'))
+    args=parser.parse_args()
+    folder=Path(__file__).resolve().parent/'.knowledge'
+    for name in ([args.rotate] if args.rotate else ('postgres','jordan','maya','checker')):
+        provision(folder,name,rotate=bool(args.rotate))

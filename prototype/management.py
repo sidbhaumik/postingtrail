@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 
+from local_keys import provision
 from knowledge import Library, chunks, corpus, ingest, release
 
 ROOT = Path(__file__).resolve().parent
@@ -60,17 +61,10 @@ class Workspace:
         self.keys={}
         if args.manage:
             for role in ('author','reviewer'):
-                keyfile=folder/(role+'.key')
-                if not keyfile.exists():
-                    keyfile.write_text(secrets.token_urlsafe(32))
-                    keyfile.chmod(0o600)
-                key=keyfile.read_text().strip()
-                if len(key)<32 or key in self.keys:
-                    raise ValueError('Invalid local role key')
+                key=provision(folder,role)
+                if key in self.keys:
+                    raise ValueError('Duplicate local role key')
                 self.keys[key]=role
-                launch=folder/(role+'.html')
-                launch.write_text(f'<!doctype html><meta name="referrer" content="no-referrer"><a href="http://127.0.0.1:8765/#access={key}">Open Reconiq as {role}</a>')
-                launch.chmod(0o600)
         if self.busy():
             self.update('Interrupted · retry',True)
 

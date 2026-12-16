@@ -27,3 +27,4 @@ jobs:
       - run: node --check prototype/executive.js && node --check prototype/executive-smoke.cjs
       - run: python -m py_compile platform90/*.py && node --check prototype/scale.js && node --check prototype/scale-smoke.cjs
       - run: node --check prototype/archive.js && node --check prototype/archive-smoke.cjs
+      - run: node --check prototype/governance.js && node --check prototype/governance-smoke.cjs

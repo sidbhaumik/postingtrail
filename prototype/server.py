@@ -10,6 +10,7 @@ from copilot import investigate
 from engine import Engine
 from scale_metrics import metrics
 from executive import report, briefing
+from governance import Audit, identity
 from archive import Archive
 from operations import Desk, Conflict
 from management import Workspace, LOCKED
@@ -26,6 +27,9 @@ desk=Desk() if args.cases else None
 if desk:
     desk.monitor()
 workspace=Workspace(args)
+if desk and desk.keys.keys() & workspace.keys.keys():
+    raise ValueError("Role keys must be distinct across workspaces")
+audit=Audit(desk.connection) if desk else None
 archive=Archive(args,desk,workspace)
 engine=Engine(args)
 lock = Lock()
@@ -65,19 +69,63 @@ def snapshot():
 
 
 class Handler(BaseHTTPRequestHandler):
+    event=None
+
+    def log_request(self,code='-',size='-'):
+        # Never write query strings or HTTP credentials to stderr.
+        print(self.command,code,flush=True)
+
+    def end_headers(self):
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Content-Security-Policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+        super().end_headers()
+
+    def send_response(self,code,message=None):
+        if self.event:
+            try:
+                audit.record(self.event,code)
+            except Exception:
+                print('Audit completion unavailable',flush=True)
+            self.event=None
+        super().send_response(code,message)
+
+    def begin(self,op=None):
+        self.roles=identity(self.headers,desk,workspace)
+        if audit:
+            try:
+                self.event=audit.start(self.roles,self.path[5:],op)
+            except Exception:
+                self.reply(dict(error='Audit unavailable. Request blocked.'),503)
+                return False
+        return True
+
     def do_POST(self):
         host = self.headers.get('Host')
         if (host not in ('127.0.0.1:8765','localhost:8765') or
                 self.headers.get('Origin') != 'http://'+host or
                 self.headers.get_content_type() != 'application/json'):
             return self.send_error(403)
-        if self.path not in ('/api/archive','/api/investigate','/api/search','/api/engine','/api/scale','/api/executive','/api/cases','/api/knowledge'):
+        if self.path not in ('/api/audit','/api/archive','/api/investigate','/api/search','/api/engine','/api/scale','/api/executive','/api/cases','/api/knowledge'):
             return self.send_error(404)
         try:
             size = int(self.headers.get('Content-Length',0))
             if not 0<size<=(2900000 if self.path=='/api/knowledge' else 4096):
                 return self.send_error(413)
             req = json.loads(self.rfile.read(size))
+            if not isinstance(req,dict):
+                return self.send_error(400)
+            if not self.begin(req.get('op')):
+                return
+            if self.path=='/api/audit':
+                if not audit or not self.roles['canReview']:
+                    return self.reply(dict(error='Checker access required.'),403)
+                try:
+                    return self.reply(audit.recent(self.roles,req.get('before')))
+                except ValueError:
+                    return self.reply(dict(error='Invalid cursor.'),400)
+                except Exception:
+                    return self.reply(dict(error='Audit unavailable.'),503)
             if self.path=='/api/archive':
                 if not slots.acquire(blocking=False):
                     return self.reply(dict(error='Busy. Retry shortly.'),429)
@@ -211,16 +259,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host') not in ('127.0.0.1:8765','localhost:8765'):
             return self.send_error(403)
+        if self.path=='/api/whoami':
+            return self.reply(identity(self.headers,desk,workspace))
+        if self.path in ('/api/knowledge','/api/snapshot') and not self.begin('read'):
+            return
         if self.path == '/api/knowledge':
             return self.reply(workspace.info(self.headers.get("X-Reconiq-Key")))
         if self.path == '/api/snapshot':
             try:
                 data = json.dumps(snapshot()).encode()
             except Exception as exc:
-                print(exc,flush=True)
+                print(type(exc).__name__,flush=True)
                 return self.send_error(503)
             mime = 'application/json'
-        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/operations.js','/executive.js','/scale.js','/archive.js'):
+        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/operations.js','/executive.js','/scale.js','/archive.js','/governance.js'):
             name = self.path[1:] or 'index.html'
             data = (ROOT/name).read_bytes()
             mime = 'text/javascript' if name.endswith('.js') else 'text/html'

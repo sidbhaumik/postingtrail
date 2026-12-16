@@ -115,3 +115,27 @@ class Cases(unittest.TestCase):
         archive.action(dict(save,settings=DEFAULT,version=2),'checker')
         self.assertEqual(sum(c['matched'] for c in queue()),270)
         self.assertEqual(len(self.call('reader',dict(op='list'))['cases']),5)
+
+    def test_access_audit(self):
+        from governance import Audit,identity
+        from unittest.mock import Mock
+        ledger=Audit(self.connection)
+        roles=identity({'X-Ops-Key':'bogus','X-Forwarded-Email':'checker'},self.desk,
+                       Mock(role=Mock(return_value='reader')))
+        self.assertFalse(roles['canReview'])
+        event=ledger.start(roles,'cases','private request body')
+        ledger.record(event,403)
+        with self.assertRaises(PermissionError):
+            ledger.recent(roles)
+        checker=dict(operations='checker')
+        entries=ledger.recent(checker)['events']
+        self.assertEqual(entries[0]['action'],'unknown')
+        self.assertEqual(entries[0]['status'],403)
+        self.assertNotIn('private',str(entries))
+        for _ in range(50):
+            ledger.start(checker,'archive','save')
+        page=ledger.recent(checker)
+        self.assertEqual(len(page['events']),50)
+        self.assertEqual(entries,ledger.recent(checker,page['cursor'])['events'])
+        with self.assertRaises(psycopg.errors.RaiseException),self.connection() as db:
+            db.execute('DELETE FROM rq_access_events')

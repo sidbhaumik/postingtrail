@@ -46,3 +46,7 @@ Open [90-day history](http://127.0.0.1:8765/#history) after the benchmark comple
 - With cases enabled, the first history request per server and rule revision imports exceptions from the fixed 108,090-group benchmark. The default queue starts with 550 cases. References begin with `S90:`. SLA clocks start at import. Absolute differences of $500 or more get P1 and the rest get P2. Use **Show history** in Cases to switch queues.
 - A checker can publish new acceptance rules for splits, combined transactions and reversals with reposts. Historical decisions overlay immutable Gold results. Revisions persist in PostgreSQL. Changes to an active case’s decision return it to Open for review. Closed cases remain closed. Rule publication commits before synchronization, so reload history after an interruption to retry the import. Run one local server per database.
 - With Playwright and Chrome installed, run `node prototype/archive-smoke.cjs` against the running server with default rules. It exercises live reads, a model request and the case round trip. Add `--fixture` to intercept the historical and case APIs in the test browser. The application never substitutes fixture responses when the warehouse is unavailable.
+
+## Security and governance
+
+[Access & audit](http://127.0.0.1:8765/#access) shows the current local roles and permissions. Start the [case desk](docs/product/operations.md) to enable PostgreSQL request logging. Checkers can review API outcomes. See [role rotation, audit boundaries and Databricks deployment checks](docs/product/governance.md).
