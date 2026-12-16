@@ -1,27 +1,26 @@
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock,patch
-from archive import Archive, filters, source, DEFAULT
+from archive import Archive, filters, FILTERED
 
 
 class ArchiveTests(unittest.TestCase):
     def test_bound_filters(self):
-        where,params=filters(dict(q="a' OR true",state='missing',start='2026-12-01'))
+        where=FILTERED
+        params=filters(dict(q="a' OR true",state='missing',start='2026-12-01'))
         self.assertNotIn('MISSING',where.upper())
         self.assertNotIn('OR TRUE',where.upper())
         self.assertEqual(params['q'],"A' OR TRUE")
         with self.assertRaises(ValueError):
             filters(dict(start='2026-12-02',end='2026-12-01'))
-        self.assertIn("'split'",source(dict(DEFAULT,split=False)))
-        self.assertNotIn('rule_review',source(DEFAULT))
-
     def test_page_limits(self):
         a=Archive(None,None,None)
         a.query=Mock(return_value=[])
         a.action(dict(op='list',page=2,state='exceptions'),'reader')
         statement=a.query.call_args.args[0]
-        self.assertIn('LIMIT 25 OFFSET 50',statement)
-        self.assertIn('NOT decision IN',statement)
+        self.assertIn('LIMIT 25 OFFSET CAST(:skip AS INT)',statement)
+        self.assertEqual(a.query.call_args.kwargs['skip'],'50')
+        self.assertIn('decision NOT IN',statement)
         for bad in [-1,True,'1',5001]:
             with self.assertRaises(ValueError):
                 a.action(dict(op='list',page=bad),'reader')

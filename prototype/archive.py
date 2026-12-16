@@ -7,9 +7,7 @@ from operations import Conflict
 from knowledge import sql
 from copilot import explain
 
-TABLE = 'workspace.reconiq.scale_gold'
 DEFAULT = dict(split=True, combined=True, repost=True)
-MATCH = "decision IN ('exact','split','combined','repost')"
 PAGE = 25
 # The immutable replay has 550 exceptions and 90 each of split, combined and repost.
 NONEXACT = 550 + 3 * 90
@@ -43,35 +41,43 @@ def rules(desk, user, req):
         return version,settings
 
 
-def source(settings):
-    disabled=[f"'{k}'" for k in DEFAULT if not settings[k]]
-    decision="outcome"
-    if disabled:
-        decision=f"IF(outcome IN ({','.join(disabled)}),'rule_review',outcome)"
-    return f"(SELECT *, {decision} AS decision FROM {TABLE}) g"
+SOURCE = """WITH decisions AS (
+    SELECT *, IF((outcome='split' AND :split='off')
+              OR (outcome='combined' AND :combined='off')
+              OR (outcome='repost' AND :repost='off'),'rule_review',outcome) AS decision
+    FROM workspace.reconiq.scale_gold)
+"""
+DETAIL = SOURCE + "SELECT to_json(struct(*)) FROM decisions WHERE purchase_ref=:ref"
+SYNC = SOURCE + """SELECT to_json(struct(*)) FROM decisions
+    WHERE outcome <> 'exact' AND EXISTS (
+        SELECT 1 FROM workspace.reconiq.scale_gold
+        HAVING count(*)=108090 AND count(DISTINCT purchase_ref)=108090
+           AND count(DISTINCT business_date)=90 AND count_if(outcome='exact')=107270
+    ) ORDER BY purchase_ref"""
+FILTERED = SOURCE + """, filtered AS (
+    SELECT * FROM decisions
+    WHERE business_date BETWEEN CAST(:start AS DATE) AND CAST(:end AS DATE)
+      AND (:q='' OR contains(purchase_ref,:q) OR CAST(account_id AS STRING)=:q
+           OR CAST(merchant_id AS STRING)=:q)
+      AND (:state='' OR decision=:state OR (:state='exceptions' AND
+           decision NOT IN ('exact','split','combined','repost'))))
+"""
+SUMMARY = FILTERED + """SELECT business_date,decision,count(*),
+    sum(cleared),sum(posted),sum(abs(cleared-posted)),
+    count_if(decision NOT IN ('exact','split','combined','repost'))
+    FROM filtered GROUP BY business_date,decision ORDER BY 1,2"""
+LIST = FILTERED + """SELECT purchase_ref,business_date,merchant_id,
+    cleared,posted,decision,count(*) OVER () FROM filtered
+    ORDER BY business_date DESC,purchase_ref LIMIT 25 OFFSET CAST(:skip AS INT)"""
 
 
 def filters(req):
-    params={}
-    parts=['true']
-    for key,operator in [('start','>='),('end','<=')]:
-        if req.get(key):
-            params[key]=date.fromisoformat(req[key]).isoformat()
-            parts.append(f'business_date {operator} CAST(:{key} AS DATE)')
-    if params.get('start','')>params.get('end','9999'):
+    start=date.fromisoformat(req.get('start') or '0001-01-01')
+    end=date.fromisoformat(req.get('end') or '9999-12-31')
+    if start>end:
         raise ValueError('Check date range')
-    q=req.get('q','').strip().upper()
-    if q:
-        params['q']=q
-        parts.append("""(contains(purchase_ref,:q) OR CAST(account_id AS STRING)=:q
-                      OR CAST(merchant_id AS STRING)=:q)""")
-    state=req.get('state')
-    if state=='exceptions':
-        parts.append('NOT '+MATCH)
-    elif state:
-        parts.append('decision=:state')
-        params['state']=state
-    return ' AND '.join(parts), params
+    return dict(start=start.isoformat(),end=end.isoformat(),
+                q=req.get('q','').strip().upper(),state=req.get('state') or '')
 
 
 def group(row):
@@ -92,21 +98,16 @@ class Archive:
     def query(self,statement,**params):
         return sql(self.args.profile,self.args.warehouse,statement,**params)
 
-    def rows(self,src,where,**params):
-        return [json.loads(r[0]) for r in self.query(
-            f'SELECT to_json(struct(*)) FROM {src} WHERE {where}',**params)]
+    def rows(self,statement,**params):
+        return [json.loads(r[0]) for r in self.query(statement,**params)]
 
     def action(self,req,user):
         op=req['op']
         with self.lock:
             version,settings=rules(self.desk,user,req)
-            src=source(settings)
+            flags={k:'on' if settings[k] else 'off' for k in DEFAULT}
             if self.desk and version!=self.synced:
-                rows=self.rows(src, f"""outcome <> 'exact' AND EXISTS (
-                    SELECT 1 FROM {TABLE}
-                    HAVING count(*)=108090 AND count(DISTINCT purchase_ref)=108090
-                       AND count(DISTINCT business_date)=90 AND count_if(outcome='exact')=107270
-                ) ORDER BY purchase_ref""")
+                rows=self.rows(SYNC,**flags)
                 groups=[group(r) for r in rows]
                 if len(groups)!=NONEXACT or len({g['ref'] for g in groups})!=NONEXACT:
                     raise RuntimeError('Unexpected benchmark coverage')
@@ -115,7 +116,7 @@ class Archive:
                 self.synced=version
         data=dict(version=version,settings=settings,user=user,queue=bool(self.desk))
         if op in ('detail','ask'):
-            row,=self.rows(src,'purchase_ref=:ref',ref=req['ref'])
+            row,=self.rows(DETAIL,ref=req['ref'],**flags)
             data.update(row=row)
             if op=='ask':
                 question=req['question'].strip()
@@ -130,18 +131,14 @@ class Archive:
                        'posting':f"Cleared ${row['cleared']/100:.2f} · posted ${row['posted']/100:.2f} USD. Signed event amounts in cents "+json.dumps(row['evidence'])}
                 data['answer']=explain(self.args.profile,question,facts,guides)
             return data
-        where,params=filters(req)
+        params=dict(filters(req),**flags)
         if op=='summary':
-            data['series']=self.query(f"""SELECT business_date,decision,count(*),
-                sum(cleared),sum(posted),sum(abs(cleared-posted)),count_if(NOT {MATCH})
-                FROM {src} WHERE {where} GROUP BY business_date,decision ORDER BY 1,2""",**params)
+            data['series']=self.query(SUMMARY,**params)
         elif op in ('list','save'):
             page=req.get('page',0)
             if type(page)!=int or not 0<=page<=5000:
                 raise ValueError('Invalid page')
-            data['rows']=self.query(f"""SELECT purchase_ref,business_date,merchant_id,
-                cleared,posted,decision,count(*) OVER () FROM {src} WHERE {where}
-                ORDER BY business_date DESC,purchase_ref LIMIT {PAGE} OFFSET {page*PAGE}""",**params)
+            data['rows']=self.query(LIST,skip=str(page*PAGE),**params)
         else:
             raise ValueError('Unknown action')
         return data

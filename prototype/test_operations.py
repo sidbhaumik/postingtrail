@@ -90,9 +90,9 @@ class Cases(unittest.TestCase):
         from unittest.mock import Mock
         archive=Archive(None,self.desk,None)
         archive.query=Mock(return_value=[])
-        def rows(src,where):
+        def rows(statement,**flags):
             for i in range(820):
-                decision='missing' if i<550 else ('rule_review' if 'rule_review' in src else 'split')
+                decision='missing' if i<550 else ('rule_review' if flags['split']=='off' else 'split')
                 yield dict(purchase_ref=f'TXN-{i}',business_date='2026-12-12',
                            cleared=1000,posted=0 if i<550 else 1000,decision=decision,
                            evidence=[dict(eid='C-1',side='C')])

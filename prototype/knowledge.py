@@ -88,16 +88,16 @@ def release(rows):
 def ingest(profile,warehouse,rows=None,stage=lambda message:None):
     rows=rows or corpus()
     key=release(rows)
-    sql(profile,warehouse,f"""CREATE TABLE IF NOT EXISTS {TABLE}
+    sql(profile,warehouse,"""CREATE TABLE IF NOT EXISTS workspace.reconiq.kb_passages_v1
         (revision STRING, model STRING, passage STRING, embedding ARRAY<FLOAT>) USING DELTA""")
-    if not sql(profile,warehouse,f'SELECT 1 FROM {TABLE} WHERE revision=:key LIMIT 1',key=key):
+    if not sql(profile,warehouse,'SELECT 1 FROM workspace.reconiq.kb_passages_v1 WHERE revision=:key LIMIT 1',key=key):
         stage("Embedding passages")
         vectors=[]
         for start in range(0,len(rows),12):
             vectors.extend(embed(profile,[f"{r['title']} {r['heading']} {r['body']}" for r in rows[start:start+12]]))
         stage("Writing Delta revision")
         batch=[dict(passage=json.dumps(r),embedding=v) for r,v in zip(rows,vectors,strict=True)]
-        sql(profile,warehouse,f"""INSERT INTO {TABLE}
+        sql(profile,warehouse,"""INSERT INTO workspace.reconiq.kb_passages_v1
         SELECT :key,:model,x.passage,x.embedding FROM
         (SELECT explode(from_json(:batch,'ARRAY<STRUCT<passage:STRING,embedding:ARRAY<FLOAT>>>')) x)""",
             key=key,model=MODEL,batch=json.dumps(batch))
@@ -112,7 +112,7 @@ class Library:
         rows=rows or corpus()
         self.profile=profile
         self.revision=release(rows)
-        data=sql(profile,warehouse,f"""SELECT passage,to_json(embedding) FROM {TABLE}
+        data=sql(profile,warehouse,"""SELECT passage,to_json(embedding) FROM workspace.reconiq.kb_passages_v1
             WHERE revision=:key AND model=:model""",key=self.revision,model=MODEL)
         pairs={p:unit(json.loads(v)) for p,v in data}
         self.rows=[json.loads(p) for p in pairs]
