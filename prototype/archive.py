@@ -5,7 +5,7 @@ from threading import Lock
 from psycopg.types.json import Jsonb
 from operations import Conflict
 from knowledge import sql
-from copilot import explain
+from copilot import add_guides, explain
 
 DEFAULT = dict(split=True, combined=True, repost=True)
 PAGE = 25
@@ -80,6 +80,21 @@ def filters(req):
                 q=req.get('q','').strip().upper(),state=req.get('state') or '')
 
 
+def incomplete_evidence(row,version,guides):
+    # Gold sums an empty side to zero. That total is not an observed event.
+    missing=row['outcome']=='missing'
+    present,absent=('clearing','posting') if missing else ('posting','clearing')
+    amount=row['cleared' if missing else 'posted']
+    description=(f"The {present} total is ${amount/100:.2f} USD. "
+                 f"No linked {absent} record appears in this snapshot.")
+    limits="Feed completeness and cutoff status are unknown. Customer impact is unconfirmed."
+    facts={present:description+' Events in cents '+json.dumps(row['evidence']),
+           'control':f"{row['purchase_ref']} · {row['business_date']} · v{version} {row['decision']}. {limits}"}
+    add_guides(facts,guides)
+    return dict(model='Evidence summary',state='record-based',evidence=facts,
+                claims=[dict(text=description,sources=[present]),dict(text=limits,sources=['control'])])
+
+
 def group(row):
     return dict(ref='S90:'+row['purchase_ref'],batch=row['business_date'],
                 priority=1 if abs(row['cleared']-row['posted'])>=50000 else 2,
@@ -127,6 +142,9 @@ class Archive:
                 except Exception:
                     guides=[]
                     data['offline']=True
+                if row['outcome'] in ('missing','unlinked'):
+                    data['answer']=incomplete_evidence(row,version,guides)
+                    return data
                 facts={'control':f"{row['purchase_ref']} on {row['business_date']} · Gold {row['outcome']} · v{version} {row['decision']} · feed completeness unknown. No controlling policy assigned.",
                        'posting':f"Cleared ${row['cleared']/100:.2f} · posted ${row['posted']/100:.2f} USD. Signed event amounts in cents "+json.dumps(row['evidence'])}
                 data['answer']=explain(self.args.profile,question,facts,guides)

@@ -37,3 +37,21 @@ databricks apps get reconiq --profile "$PROFILE"
 ```
 
 After a successful deployment, sign in at the app URL and confirm the workspace identity. Check history for 108,090 groups across 90 business dates and 550 exceptions with default rules. Verify access with a second user lacking table privileges before expanding access. An uploaded folder alone does not run the application.
+
+## Signed-in regression checks
+
+Use the synthetic benchmark with default rules. Run these checks after a hosted release.
+
+| Workflow | Expected result |
+| --- | --- |
+| Workspace access | Current workspace user and read-only access |
+| History → Exceptions → Next | Groups 26–50 of 550 |
+| Executive trends with Exceptions applied | 90 dates, five dates with 25 exceptions, net $9,208.41 and absolute differences $61,480.17 |
+| December 12 → TXN-106800 | One $432.28 clearing, no linked posting. Cutoff and feed completeness unknown |
+| December 12 → ORPHAN-106807 | One $10.14 posting with no linked clearing |
+| Data health → P17 | Unverified, then 0 of 0 passed, then 1 of 1 passed for $849.99 |
+| Run 3 → TXN-104830 | $129.80 cleared and $124.80 posted. Check OPS-205 and the $5.00 difference |
+| Engine and Executive on Run 3 | 116 matches, 4 open, $456.55 open clearing, $437.80 eligible for review |
+| Data platform | 108,090 groups, 550 open, 90 quarantined events |
+
+Missing and unlinked history groups use a record-based summary. Questions still drive dated policy retrieval. A missing event contributes zero to aggregate controls but must never be displayed as a zero-dollar event. Review model claims against the actual transaction evidence and distinguish procedural conditions from observed facts.

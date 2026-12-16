@@ -43,7 +43,7 @@ const archiveDesk=(()=>{
   <div><button onclick="archiveDesk.move(-1)" ${offset?'':'disabled'}>Previous</button>
   <button onclick="archiveDesk.move(1)" ${(offset+1)*25<n?'':'disabled'}>Next</button></div></section>
   <table><tr><th>Reference</th><th>Business date</th><th>Merchant ID</th><th>Cleared</th><th>Posted</th><th>Decision</th></tr>
-  ${rows.map(([ref,day,m,c,p,s],i)=>`<tr onclick="archiveDesk.select(${i})"><td><button>${esc(ref)}</button></td><td>${esc(day)}</td><td>${esc(m)}</td><td>${money(c)}</td><td>${money(p)}</td><td>${badge(s)}</td></tr>`).join('')}</table></div>`
+  ${rows.map(([ref,day,m,c,p,s],i)=>`<tr onclick="archiveDesk.select(${i})"><td><button>${esc(ref)}</button></td><td>${esc(day)}</td><td>${esc(m)}</td><td>${s==='unlinked'?'No record':money(c)}</td><td>${s==='missing'?'No record':money(p)}</td><td>${badge(s)}</td></tr>`).join('')}</table></div>`
  }
  function summary(rows){
   const days={}
@@ -61,12 +61,13 @@ const archiveDesk=(()=>{
  function detail({row:r,version,queue,answer:a,offline}){
   return `<div class=box><section><h2>Transaction 360° · ${esc(r.purchase_ref)}</h2><button onclick="archiveDesk.back()">Back to results</button></section>
   <p>${esc(r.business_date)} · Account ${esc(r.account_id)} · Merchant ${esc(r.merchant_id)} · Gold ${badge(r.outcome)} → v${version} ${badge(r.decision)}</p>
-  <section><b>Cleared ${money(r.cleared)}　 Posted ${money(r.posted)}　 Difference ${money(r.cleared-r.posted)}</b>
+  <section><b>Cleared ${r.outcome==="unlinked"?"—":money(r.cleared)}　 Posted ${r.outcome==="missing"?"—":money(r.posted)}　 Net difference ${money(r.cleared-r.posted)}</b>
   ${queue?'<button onclick="archiveDesk.caseView()">Find case →</button>':''}</section>
   <table><tr><th>Event</th><th>Source</th><th>Amount</th><th>Reverses</th></tr>
   ${r.evidence.map(e=>`<tr><td>${esc(e.eid)}</td><td>${e.side==='C'?'Clearing':'Posting'}</td><td>${money(e.amount)}</td><td>${esc(e.rev||'—')}</td></tr>`).join('')}</table>
   <p>Authorization and card details are unavailable in this dataset.</p></div>
-  <div class=box><h2>Investigation Copilot</h2><form onsubmit="event.preventDefault();archiveDesk.ask(this.elements.q.value)">
+  <div class=box><h2>Investigation Copilot</h2>
+  ${['missing','unlinked'].includes(r.outcome)?'<p>One side is missing. Your question searches policies. The summary uses recorded events only.</p>':''}<form onsubmit="event.preventDefault();archiveDesk.ask(this.elements.q.value)">
   <input name=q style="flex:1" required maxlength=600 value="Explain this decision using the clearing and posting evidence."><button class=primary>Ask</button></form>
   ${a?`<p>${esc(a.model)} · ${esc(a.state)}</p>${a.claims.map(c=>`<p>${esc(c.text)} ${c.sources.map(k=>tag(k)).join(' ')}</p>`).join('')||'No supported answer. Review the source records.'}
   <h2>Sources</h2>${offline?'Policy search unavailable.':a.evidence.guide1?'Supplementary guidance effective on the business date.':'No relevant guidance retrieved for this date.'}

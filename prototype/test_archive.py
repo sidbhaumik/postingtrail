@@ -31,6 +31,20 @@ class ArchiveTests(unittest.TestCase):
         a.rows=Mock(return_value=[dict(purchase_ref='TXN-1',business_date='2026-09-14',
             outcome='missing',decision='missing',cleared=1200,posted=0,evidence=[])])
         a.workspace.library.return_value.search.return_value=[]
-        a.action(dict(op='ask',ref='TXN-1',question='Explain',posted=200),'reader')
+        result=a.action(dict(op='ask',ref='TXN-1',question='Explain',posted=200),'reader')
         a.workspace.library.return_value.search.assert_called_once_with('Explain','2026-09-14')
-        self.assertIn('posted $0.00',explain.call_args.args[2]['posting'])
+        explain.assert_not_called()
+        answer=result['answer']
+        self.assertIn('No linked posting',answer['claims'][0]['text'])
+        self.assertIn('$12.00',answer['evidence']['clearing'])
+        self.assertIn('cutoff status are unknown',answer['evidence']['control'])
+        self.assertNotIn('$0.00',str(answer))
+
+    def test_orphan_has_no_clearing(self):
+        from archive import incomplete_evidence
+        row=dict(purchase_ref='ORPHAN-7',business_date='2026-12-12',outcome='unlinked',
+                 decision='unlinked',posted=850,cleared=0,evidence=[dict(side='P',amount=850)])
+        answer=incomplete_evidence(row,1,[])
+        self.assertIn('No linked clearing',answer['claims'][0]['text'])
+        self.assertIn('$8.50',answer['evidence']['posting'])
+        self.assertNotIn('$0.00',str(answer))

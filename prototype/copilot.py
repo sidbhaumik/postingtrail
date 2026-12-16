@@ -72,10 +72,14 @@ def investigate(profile,question,row,guides=()):
     return explain(profile,question,sources(row),guides)
 
 
-def explain(profile,question,facts,guides):
+def add_guides(facts,guides):
     for i,g in enumerate(guides,1):
         facts[f'guide{i}'] = (f"{g['doc']} · {g['version']} effective {g['effective']} · "
                               f"{g['title']} / {g['heading']} §{g['part']} · {g['body']}")
+
+
+def explain(profile,question,facts,guides):
+    add_guides(facts,guides)
     try:
         try:
             claims = validate(invoke(profile,question,facts),facts)

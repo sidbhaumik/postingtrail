@@ -100,7 +100,7 @@ function copilotPanel(x){
  }
  return `<div class=box><h2>Investigation copilot</h2>
  <small>Databricks · Read only · Synthetic data only</small>
- <p>Questions and selected evidence go to Model Serving using the server profile.</p>
+ <p>Questions and selected evidence go to Model Serving using ${window.hosted?'your Databricks permissions':'the server profile'}.</p>
  <form onsubmit="event.preventDefault();ask(this.elements.q.value,event.submitter?.value==='search')">
  <input name=q aria-label="Question" required maxlength=600 placeholder="Ask about this purchase">
  <button class=primary ${a?.pending?'disabled':''}>Ask</button><button value="search" ${a?.pending?'disabled':''}>Search policies</button></form>
