@@ -11,6 +11,29 @@ ANALYSTS = ('jordan','maya')
 REASONS = ('Posting verified','Feed restored','Processor confirmed','Duplicate reviewed','Adjustment confirmed')
 SLA = {1:60,2:240,3:480}
 
+def routing(group, analysts, workload, policy):
+    """Capture the opening policy. A replay must never restart the SLA clock."""
+    priority=group['priority']
+    result=group['result']
+    exposure=abs(group['cleared']-group['posted'])
+    minutes=policy.get('minutes',{}).get(str(priority),SLA[priority])
+    limit=policy.get('exceptions',{}).get(result,minutes)
+    high=exposure>=policy.get('thresholdCents',100000)
+    minutes=min(minutes,limit,policy.get('highMinutes',60) if high else minutes)
+    if type(minutes) is not int or not 1<=minutes<=43200:
+        raise ValueError('Invalid SLA minutes')
+    skills=policy.get('skills',{})
+    experts=[n for n in analysts if result in skills.get(n,[])]
+    # A specialist can carry one extra urgent case before overflow.
+    loads={n:workload(n) for n in analysts}
+    cap=min(loads.values())+int(priority==1 or high)
+    pool=[n for n in experts if loads[n]<=cap]
+    owner=min(pool or analysts,key=loads.get)
+    return dict(owner=owner,slaMinutes=minutes,openingGap=exposure,
+                routing='Specialist' if pool else 'Least loaded',
+                policy=policy.get('revision','default-v1'))
+
+
 DDL = """
 CREATE TABLE IF NOT EXISTS rq_case_events(
     ref text NOT NULL, version int NOT NULL, data jsonb NOT NULL,
@@ -35,6 +58,7 @@ def connect():
 
 
 class Desk:
+    policy={}
     analysts=ANALYSTS
     checkers=('checker',)
 
@@ -98,6 +122,10 @@ class Desk:
                 if case['status']!='Closed' and not case['escalated'] and now>=datetime.fromisoformat(case['due']):
                     case['escalated']=True
                     append(case,'system','SLA escalation','Routed to checker queue')
+                elif (case['status']!='Closed' and not case['escalated'] and not case.get('warned')
+                      and case.get('warnAt') and now>=datetime.fromisoformat(case['warnAt'])):
+                    case['warned']=True
+                    append(case,'system','SLA warning','Due soon. Review before the deadline.')
 
             if op=='import':
                 if not replay or replay['scenario']!='warehouse':
@@ -108,10 +136,11 @@ class Desk:
                     if not case:
                         if g['matched']:
                             continue
-                        owner=min(self.analysts,key=workload)
-                        case=dict(ref=ref,events=[],version=0,owner=owner,status='Open',
+                        route=routing(g,self.analysts,workload,self.policy)
+                        duration=timedelta(minutes=route['slaMinutes'])
+                        case=dict(ref=ref,events=[],version=0,**route,status='Open',
                                   priority=g['priority'],created=stamp,escalated=False,
-                                  due=(now+timedelta(minutes=SLA[g['priority']])).isoformat())
+                                  warnAt=(now+duration*0.75).isoformat(),due=(now+duration).isoformat())
                         cases[ref]=case
                     elif user=='system' and case['result']==g['result']:
                         continue

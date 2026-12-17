@@ -98,3 +98,46 @@ class CloudCases(unittest.TestCase):
             self.now+=timedelta(hours=8)
             self.desk.perform('system',dict(op='tick'))
             self.assertTrue(all(x['escalated'] for x in self.desk.executive(C)['cases']))
+
+    def test_warning_then_breach(self):
+        self.now+=timedelta(minutes=45)
+        for _ in range(2):
+            self.desk.perform('system',{'op':'tick'})
+        case=self.call(A,'list')['cases'][0]
+        self.assertEqual((case['version'],case['events'][-1]['action']),(2,'SLA warning'))
+        self.now+=timedelta(minutes=15)
+        self.desk.perform('system',{'op':'tick'})
+        case=self.call(A,'list')['cases'][0]
+        self.assertEqual((case['version'],case['events'][-1]['action']),(3,'SLA escalation'))
+
+    def test_brief(self):
+        from types import SimpleNamespace
+        req=dict(op='brief',ref='TXN-0',version=1)
+        with patch('copilot.explain',return_value={}) as model:
+            self.desk.handle(A,req,SimpleNamespace(profile='test'))
+            facts=model.call_args.args[2]
+            self.assertEqual(facts['RECORDS'],'C-0, P-0')
+            self.assertNotIn(A,str(facts))
+            with self.assertRaises(Conflict):
+                self.desk.handle(A,dict(req,version=0),None)
+            with self.assertRaises(PermissionError):
+                self.desk.handle('reader',req,None)
+            model.assert_called_once()
+
+
+class Routing(unittest.TestCase):
+    def test_limits_and_specialist_overflow(self):
+        from prototype.operations import routing
+        policy=dict(skills={B:['Amount mismatch']},exceptions={'Amount mismatch':90},
+                    thresholdCents=10,highMinutes=30)
+        group=replay()['groups'][1]
+        route=routing(group,[A,B],lambda n:int(n==B),policy)
+        self.assertEqual((route['owner'],route['slaMinutes']),(B,30))
+        self.assertEqual(routing(group,[A,B],lambda n:2*int(n==B),policy)['owner'],A)
+        self.assertEqual(routing(group,[A,B],lambda n:0,dict(policy,thresholdCents=11))['slaMinutes'],90)
+
+    def test_invalid_policy(self):
+        from hosted.cloud_cases import validate_policy
+        for change in (dict(minutes={'1':0}),dict(skills={C:['Blocked']}),dict(thresholdCents=-1)):
+            with self.assertRaises(ValueError):
+                validate_policy(dict(revision='test',**change),[A])

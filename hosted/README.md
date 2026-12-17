@@ -92,3 +92,20 @@ Grant each participant app access separately. App management permission does not
 The initial migration used `python hosted/export_replay.py "$stage"` on the reviewed synthetic-only local opening and escalation history. Never run this against real case files. The export is outside the browser asset list and must remain out of Git. The service imports original events, records a migration assignment per open case and writes a revision marker in one transaction. Original timestamps, owners, escalation flags and deadlines remain in the event history. Repeated starts skip that revision. The local database remains independent. **Omit the seed on subsequent releases.**
 
 Run `RQ_TEST_POSTGRES=1 python -m unittest discover -s prototype` with disposable test schemas. In the live app, verify a migrated opening and the event timeline after reload. Have an analyst submit a supported decision and a checker use an independent signed-in session to inspect the evidence, return it for correction or approve closure. Avoid entering unsupported resolutions merely to test the UI.
+
+## Workflow automation and SLA management
+
+In Cases, checkers can expand Supervisor overview for per-owner active work, aging, absolute posting gaps and on-time closures in the selected queue. The panel pauses automatic refresh while open. Use Refresh to reload. Due soon filters active cases in the last quarter of their SLA. Both case roles can download the selected event history as JSON. Treat exports as sensitive because they include identities and free-text notes.
+
+New cases use elapsed time from opening, including time in review. P1, P2 and P3 default to 60, 240 and 480 minutes. An absolute cleared versus posted difference of at least $1,000 caps the deadline at 60 minutes. This proxy for exposure does not measure confirmed loss. The shortest applicable limit wins. Specialist routing prefers an analyst with matching exception expertise at minimum active load in that queue. Urgent or high-gap cases tolerate a one-case specialist load difference. Ties follow roster order. With one analyst all assignments remain with that analyst.
+
+To override the demo defaults, append this environment entry under env in the private staged app.yaml before deployment. Use actual roster identifiers for skills. Change revision whenever rules change.
+
+```yaml
+  - name: RECONIQ_WORKFLOW
+    value: '{"revision":"pilot-2","minutes":{"1":45,"2":180,"3":480},"exceptions":{"Possible duplicate":30},"thresholdCents":50000,"highMinutes":45,"skills":{"analyst@example.test":["Possible duplicate"]}}'
+```
+
+The opening event freezes routing, revision, gap in cents, warning time and deadline. Existing records keep their original SLA. Legacy records without a warning time get a visual due-soon indicator only. The app worker records one in-app warning at 75% and escalates overdue cases to the checker queue. If compute sleeps through both thresholds it goes directly to escalation on restart. Manual escalation suppresses automated alerts. No external notifications are sent. System events advance case versions, so refresh stale forms before retrying.
+
+AI case brief requests a cited summary through the viewer's model access. Only the selected case's server-side status, classification, totals, references and review instructions enter the prompt. Notes and user identities are excluded. Claims undergo citation and numeric checks. Validate interpretation manually. The brief cannot change a case or authorize remediation.

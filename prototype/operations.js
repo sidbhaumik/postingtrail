@@ -4,10 +4,10 @@ const ops=(()=>{
   sessionStorage.setItem(token,location.hash.slice(5))
   history.replaceState(null,'','#cases')
  }
- let pending,term='',offset=0,scale=false,state,ref='',filter='Active',selectedRun=1,timer,serial=0
+ let fetched, pending,term='',offset=0,scale=false,state,ref='',filter='Active',selectedRun=1,timer,serial=0
  const local=t=>new Date(t).toLocaleString()
  const due=c=>Math.ceil((Date.parse(c.due)-Date.now())/60000)
- const time=c=>c.status==='Closed'?'Closed':due(c)<=0?tag(-due(c)+'m overdue','bad'):tag(due(c)+'m left',due(c)<30?'warn':'good')
+ const time=c=>c.status==='Closed'?'Closed':due(c)<=0?tag(-due(c)+'m overdue','bad'):tag(due(c)+'m left',atRisk(c)?'warn':'good')
  async function api(body){
   const res=await fetch('/api/cases',{method:'POST',headers:{'Content-Type':'application/json',...(window.hosted?{}:{'X-Ops-Key':sessionStorage.getItem(token)||''})},body:JSON.stringify({...body,source:scale?"scale":"demo"})})
   const data=await res.json()
@@ -22,7 +22,7 @@ const ops=(()=>{
   try{
    const next=await api({op:'list',ref:target})
    if(page!==9||ticket!==serial)return
-   state=next
+   fetched=Date.now();state=next
    render()
   }catch(e){if(page===9&&ticket===serial)view.innerHTML='<p>'+esc(e.message)+'</p><button onclick="ops.open()">Retry</button>'}
  }
@@ -39,10 +39,46 @@ const ops=(()=>{
   try{
    const result=await api({...data,op,ref,version:c?.version,run:selectedRun})
    if(ticket!==serial||page!==9)return
-   state=result
+   fetched=Date.now();state=result
    render()
    document.getElementById('caseNotice').textContent=op==='import'?'Queue synchronized. Older snapshots and closed cases were skipped.':'Event recorded.'
   }catch(e){msg.textContent=e.message}
+ }
+ const current=()=>state.cases.find(c=>c.ref===ref)
+ function download(){
+  const c=current()
+  const file=new Blob([JSON.stringify({reference:c.ref,version:c.version,events:c.events},null,2)],{type:'application/json'})
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(file)
+  link.download=c.ref.replace(/[^a-z0-9-]/gi,'_')+'-audit.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }
+ async function brief(button){
+  const c=current(),panel=document.getElementById('caseBrief')
+  button.disabled=true
+  panel.textContent='Checking case evidence…'
+  try{
+   const data=await api({op:'brief',ref:c.ref,version:c.version})
+   panel.innerHTML='<small>'+esc(data.model)+' · v'+c.version+' · Verify before acting</small>'+
+    (data.claims.length?data.claims.map(x=>'<p>'+esc(x.text)+'</p><small>'+x.sources.map(k=>esc(k)+' · '+esc(data.evidence[k])).join('<br>')+'</small>').join(''):'<p>No supported summary. Review the linked records.</p>')
+  }catch(e){panel.textContent=e.message}
+  finally{button.disabled=false}
+ }
+ function atRisk(c){
+  const threshold=c.warnAt?Date.parse(c.warnAt):Date.parse(c.due)-(Date.parse(c.due)-Date.parse(c.created))/4
+  return due(c)>0&&Date.now()>=threshold
+ }
+ function supervisor(active,closed,risk){
+  const hours=c=>Math.max(0,(Date.now()-Date.parse(c.created))/3600000)
+  const owners=[...new Set([...Object.keys(state.workload),...closed.map(c=>c.owner),...active.map(c=>c.owner)])]
+  return `<details class=box id=supervisor><summary>Supervisor overview · ${risk.length} due soon · ${active.filter(c=>hours(c)>=24).length} open ≥ 24h</summary>
+   <p>Queue fetched ${local(fetched)} · Refresh to update · Due soon begins at 75% of the SLA. Gap sums absolute posting differences.</p>
+   <table><tr><th>Owner</th><th>Active</th><th>Due soon</th><th>Overdue</th><th>Oldest</th><th>Gap</th><th>Closed on time / closed</th></tr>
+   ${owners.map(n=>{
+    const work=active.filter(c=>c.owner===n),done=closed.filter(c=>c.owner===n)
+    return `<tr><td>${esc(n)}</td><td>${work.length}</td><td>${work.filter(atRisk).length}</td><td>${work.filter(c=>due(c)<=0).length}</td><td>${work.length?Math.floor(Math.max(...work.map(hours)))+'h':'—'}</td><td>${money(work.reduce((s,c)=>s+Math.abs(c.posted-c.cleared),0))}</td><td>${done.filter(c=>Date.parse(c.closed)<=Date.parse(c.due)).length} / ${done.length}</td></tr>`
+   }).join('')}</table></details>`
  }
  function detail(c){
   const own=state.user===c.owner,checker=state.checker
@@ -52,6 +88,9 @@ const ops=(()=>{
    <p>${scale?'Historical':'Run 0'+c.run} · ${esc(c.batch)} · Rule ${esc(c.rules)} · ${tag(c.status)} ${c.escalated?tag('Escalated','bad'):''}</p>
    <p>Cleared ${money(c.cleared)} · Posted ${money(c.posted)} · Owner ${esc(c.owner)} · Due ${local(c.due)} ${time(c)}</p>
    <p>${esc(c.records.join(' · '))}</p><button onclick="ops.evidence()">Transaction 360° →</button>
+   <button onclick="ops.download()">Download audit JSON</button>
+   ${window.cloudCases?'<button onclick="ops.brief(this)">AI case brief</button><div id=caseBrief role=status></div>':''}
+   <p>${c.policy?esc(c.policy)+' · '+c.slaMinutes+' min · '+esc(c.routing)+' at opening · Opening gap '+money(c.openingGap):'Original SLA retained'} · ${c.status==='Closed'?'Closed':atRisk(c)?'Due soon':'Deadline '+local(c.due)}</p>
    ${c.reason?'<p>Submitted by '+esc(c.maker)+' · '+esc(c.reason)+'</p>':''}
    ${available?`<form style="display:block" onsubmit="event.preventDefault();if(event.submitter)ops.act(event.submitter.value,this)">
    <input style="width:100%" name=note placeholder="Investigation note or decision reason" required maxlength=1000>
@@ -73,7 +112,7 @@ const ops=(()=>{
   const late=active.filter(c=>due(c)<=0)
   const escalated=active.filter(c=>c.escalated)
   const selected=rows.find(c=>c.ref===ref)
-  const sets={Active:active,Mine:active.filter(c=>c.owner===state.user),Review:active.filter(c=>c.status==='Review'),Escalated:escalated,Overdue:late,Closed:closed}
+  const sets={Active:active,Mine:active.filter(c=>c.owner===state.user),'Due soon':active.filter(atRisk),Review:active.filter(c=>c.status==='Review'),Escalated:escalated,Overdue:late,Closed:closed}
   const metrics=[['Active cases',active.length,'Assigned automatically'],['Awaiting review',sets.Review.length,'Independent checker'],['Overdue',late.length,escalated.length+' escalated'],['Closed',closed.length,closed.filter(c=>c.closed<=c.due).length+' within SLA']]
   const analyst=state.analyst
   const visible=sets[filter].filter(c=>c.ref.toUpperCase().includes(term))
@@ -81,6 +120,7 @@ const ops=(()=>{
   view.innerHTML=`<section><div><h1>Case operations</h1><p>${window.cloudCases?'Lakebase':'PostgreSQL'} · ${esc(state.user)} · ${analyst?'Analyst':state.checker?'Checker':'Reader'} · ${scale?'90-day history':'Issuer replay'}</p></div>
    <div class=row><button onclick="ops.toggle()">${scale?"Show replay":"Show history"}</button><button onclick="ops.refresh()">Refresh</button>${window.hosted||state.user==='reader'?'':`<button onclick="sessionStorage.removeItem('rq-ops');location.reload()">Sign out</button>`}</div></section>
    <div class=stats>${metrics.map(([k,n,sub])=>`<div class=box>${k}<b>${n}</b><small>${sub}</small></div>`).join('')}</div>
+   ${state.checker&&!selected?supervisor(active,closed,sets['Due soon']):''}
    <div class=box><section><b>Active workload　${Object.entries(state.workload).map(([n,v])=>esc(n)+' · '+v).join('　')}</b>
    ${scale?'<b>90-day history</b>':analyst?`<div class=row><select aria-label="Import run" onchange="ops.choose(+this.value)">${[1,2,3].map(i=>`<option value="${i}" ${i===selectedRun?'selected':''}>Run 0${i}</option>`).join('')}</select><button class=primary onclick="ops.act('import')">Sync exceptions</button></div>`:'<small>Analysts sync new exceptions.</small>'}</section>
    <small>${scale?(window.cloudCases?'Historical exceptions synchronize when an analyst opens this queue.':'History syncs on workbench load. Changed decisions reopen active reviews.'):'Default rules only · Sync updates all active cases. Newer evidence returns pending reviews to the analyst.'}</small><p role=status id=caseNotice></p></div>
@@ -93,7 +133,7 @@ const ops=(()=>{
     ${visible.slice(offset,offset+25).map(c=>`<tr onclick="ops.select(${rows.indexOf(c)})"><td><button>${esc(c.ref)}</button></td><td>P${c.priority} · ${esc(c.result)}</td><td>${esc(c.owner)}</td><td>${tag(c.status)} ${c.escalated?tag('Escalated','bad'):''}</td><td>${time(c)}</td></tr>`).join('')}</table>
     ${visible.length?'':'<p>No cases in this queue.</p>'}</div>`}`
   if(!selected)document.querySelector('[name=reference]').value=term
-  if(!selected)timer=setTimeout(()=>{if(page===9&&!document.querySelector('[name=reference]:focus'))open(ref,selectedRun)},60000)
+  if(!selected)timer=setTimeout(()=>{if(page===9&&!document.querySelector('[name=reference]:focus')&&!document.querySelector('#supervisor[open]'))open(ref,selectedRun)},60000)
  }
  async function evidence(){
   const c=state.cases.find(c=>c.ref===ref)
@@ -115,6 +155,6 @@ const ops=(()=>{
   draw()
   scrollTo(0,0)
  }
- return {find:q=>{term=q.trim().toUpperCase();offset=0;render()},clear:()=>{term='';offset=0;render()},toggle:()=>{scale=!scale;term='';offset=0;filter='Active';open()},open,act,evidence,jump,refresh:()=>open(ref,selectedRun),choose:r=>selectedRun=r,
+ return {download,brief,find:q=>{term=q.trim().toUpperCase();offset=0;render()},clear:()=>{term='';offset=0;render()},toggle:()=>{scale=!scale;term='';offset=0;filter='Active';open()},open,act,evidence,jump,refresh:()=>open(ref,selectedRun),choose:r=>selectedRun=r,
   move:n=>{offset+=n;render()},select:i=>{ref=state.cases[i].ref;if(window.cloudCases)open(ref,selectedRun);else render()},filter:s=>{filter=s;offset=0;render()}}
 })()

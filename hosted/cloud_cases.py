@@ -2,17 +2,44 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 from threading import Lock, Event, Thread
 from psycopg.types.json import Jsonb
 
 if __package__:
-    from prototype.operations import Desk, DDL
+    from prototype.operations import Desk, DDL, Conflict
 else:
-    from operations import Desk, DDL
+    from operations import Desk, DDL, Conflict
 
-OPS={'list','import','note','submit','escalate','assign','return','approve'}
+OPS={'brief','list','import','note','submit','escalate','assign','return','approve'}
 SEED=Path(__file__).with_name('replay_seed.json')
+
+
+def validate_policy(policy,analysts):
+    keys={'revision','minutes','exceptions','thresholdCents','highMinutes','skills'}
+    if not isinstance(policy,dict) or set(policy)-keys:
+        raise ValueError('Unknown workflow configuration')
+    if not policy:
+        return
+    if not isinstance(policy.get('revision'),str) or not policy['revision'].strip():
+        raise ValueError('Name the workflow revision')
+    minutes=policy.get('minutes',{})
+    exceptions=policy.get('exceptions',{})
+    skills=policy.get('skills',{})
+    if not all(isinstance(x,dict) for x in (minutes,exceptions,skills)):
+        raise ValueError('Expected workflow maps')
+    if set(minutes)-{'1','2','3'} or set(skills)-set(analysts):
+        raise ValueError('Unknown priority or specialist')
+    for results in skills.values():
+        if not isinstance(results,list) or not all(isinstance(x,str) for x in results):
+            raise ValueError('Invalid skills')
+    for value in (*minutes.values(),*exceptions.values(),policy.get('highMinutes',60)):
+        if type(value) is not int or not 1<=value<=43200:
+            raise ValueError('Invalid deadline')
+    threshold=policy.get('thresholdCents',100000)
+    if type(threshold) is not int or threshold<1:
+        raise ValueError('Invalid gap threshold')
 
 
 class CloudDesk(Desk):
@@ -21,6 +48,8 @@ class CloudDesk(Desk):
         self.checkers=tuple(dict.fromkeys(checkers))
         if not self.analysts or set(self.analysts).intersection(self.checkers):
             raise ValueError('Separate analyst and checker identities required')
+        self.policy=json.loads(os.getenv('RECONIQ_WORKFLOW','{}'))
+        validate_policy(self.policy,self.analysts)
         self.activity=activity
         self.clock=lambda:datetime.now(timezone.utc)
         self.seed=seed
@@ -82,7 +111,8 @@ class CloudDesk(Desk):
                 try:
                     self.perform('system',{'op':'tick'})
                     with self.connection() as db:
-                        due=db.execute("""SELECT min((state->>'due')::timestamptz)
+                        due=db.execute("""SELECT min((CASE WHEN state ? 'warnAt' AND NOT (state ? 'warned')
+                            THEN state->>'warnAt' ELSE state->>'due' END)::timestamptz)
                             FROM (SELECT DISTINCT ON(ref) data->'state' AS state
                                   FROM rq_case_events ORDER BY ref,version DESC) latest
                             WHERE state->>'status'<>'Closed' AND state->>'escalated'='false'""").fetchone()[0]
@@ -126,6 +156,17 @@ class CloudDesk(Desk):
                 raise ValueError('Reference and version required')
             if any(not isinstance(req.get(k,''),str) for k in ('note','evidence','owner','reason')):
                 raise ValueError('Text fields required')
+        if op=='brief':
+            from copilot import explain, usd
+            rows=self.perform(name,dict(op='list',source=source))['cases']
+            case=next((c for c in rows if c['ref']==req['ref']),None)
+            if not case or case['version']!=req['version']:
+                raise Conflict()
+            facts={'CASE':f"{case['ref']} · {case['result']} · {case['status']} · P{case['priority']}",
+                   'TOTALS':f"Cleared {usd(case['cleared'])}, posted {usd(case['posted'])}",
+                   'RECORDS':', '.join(case['records']) or 'No linked records',
+                   'policy':'Check linked clearing and posting records before review. No adjustment or reversal inferred.'}
+            return explain(args.profile,'Summarize the exception and recommend one evidence check. Never approve or assert remediation.',facts,[])
         from engine import Engine
         replay=None
         if op=='import':
