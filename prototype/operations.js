@@ -105,6 +105,63 @@ const ops=(()=>{
    ${c.events.slice().reverse().map(e=>`<div class=line><b>${esc(e.action)} · ${esc(e.actor)}</b>　<small>${local(e.time)}</small><p>${esc(e.note)} ${esc(e.evidence)}</p>
    <details><summary>${scale?'History v'+e.state.run:'Run 0'+e.state.run} · ${esc(e.state.result)} · ${esc(e.state.owner)}</summary><p>${esc(e.state.records.join(', '))} · ${esc(e.state.reason||e.state.status)}</p></details></div>`).join('')}</div>`
  }
+ const sequence=['Opened','SLA warning','SLA escalation']
+ function labResult(c){
+  const correctOwner=c.owner===(c.ref==='LAB-01'?'Duplicate specialist':'Generalist')
+  const start=Date.parse(c.created)
+  const valid=correctOwner&&Date.parse(c.warnAt)-start===180000&&Date.parse(c.due)-start===240000&&
+   c.events.every((e,i)=>e.action===sequence[i]&&(!i||e.actor==='system'&&
+     Math.abs(Date.parse(e.time)-Date.parse(i===1?c.warnAt:c.due))<=5000&&
+     Date.parse(e.time)>=Date.parse(i===1?c.warnAt:c.due)))
+  return valid&&c.events.length===3&&c.escalated
+ }
+ function labCard(c,now){
+  const start=Date.parse(c.created),end=Date.parse(c.due)
+  const pct=Math.min(100,Math.max(0,100*(now-start)/(end-start)))
+  const next=Date.parse(c.warned?c.due:c.warnAt)
+  const status=c.escalated?tag(labResult(c)?'Passed':'Check timing',''+(labResult(c)?'good':'bad')):
+    now>=next?tag('Waiting for worker','warn'):c.warned?tag('Due soon','warn'):tag('On track','good')
+  return `<div class=box><section><h2>${esc(c.ref)} · ${esc(c.result)}</h2>${status}</section>
+   <p>${esc(c.owner)} · ${esc(c.routing)} · ${money(c.openingGap)} gap · ${c.ref==='LAB-01'?'Exception rule':'Gap ≥ $1,000'} · ${c.slaMinutes} min</p>
+   <progress aria-label="Elapsed SLA" max=100 value="${pct}" style="width:100%"></progress>
+   <table><tr><th>Event</th><th>Target</th><th>Recorded</th><th>Actor</th></tr>
+   ${sequence.map((label,i)=>{
+     const event=c.events.find(e=>e.action===label)
+     return `<tr><td>${label}</td><td>${local([c.created,c.warnAt,c.due][i])}</td><td>${event?local(event.time):c.escalated?'Missed':'Pending'}</td><td>${event?esc(event.actor):'—'}</td></tr>`
+   }).join('')}</table></div>`
+ }
+ async function lab(start=false){
+  clearTimeout(timer)
+  const ticket=++serial
+  if(start||!document.getElementById('labResults'))view.innerHTML='<h1>Workflow Simulation Lab</h1><p>Loading Lakebase events…</p>'
+  try{
+   const data=await api({op:start?'simulate':'lab'})
+   if(page!==9||ticket!==serial)return
+   const running=data.cases.some(c=>!c.escalated)
+   const passed=data.cases.filter(labResult).length
+   view.innerHTML=`<section><div><h1>Workflow Simulation Lab</h1><p>Lakebase · Shared synthetic run · Isolated from business queues</p></div>
+    <button onclick="ops.open()">Back to cases</button></section>
+    <div class=box><section><h2>${running?'Monitoring two cases':data.run?passed+' of 2 passed':'Four-minute SLA test'}</h2>
+    <div class=row><button onclick="ops.lab()">Refresh lab</button>
+    ${data.run?'<button onclick="ops.report()">Download run JSON</button>':''}
+    ${data.canStart&&!running?'<button class=primary onclick="ops.lab(true)">Start 4-minute run</button>':''}</div></section>
+    <p>Two simulated analysts · P2 starts at 8 minutes. Each rule shortens it to 4 minutes. Expect one warning at 3 minutes and one escalation at 4 minutes, each within 5 seconds of its target.</p>
+    <small>${data.run?'Run '+esc(data.run.slice(0,8))+' · ':''}Checked ${local(data.now)}${running?' · Refreshes every 5 seconds':''}${!data.canStart?' · Analysts start runs. Refresh to see a new run.':''}</small></div>
+    <div id=labResults>${data.cases.map(c=>labCard(c,Date.parse(data.now))).join('')||'<p>No runs yet. Start a run to verify assignment and event timing.</p>'}</div>`
+   lastLab=data
+   if(running)timer=setTimeout(()=>{if(page===9&&ticket===serial)lab()},5000)
+  }catch(e){
+   if(page===9&&ticket===serial)view.innerHTML='<h1>Workflow Simulation Lab</h1><p>'+esc(e.message)+'</p><button onclick="ops.lab()">Retry</button> <button onclick="ops.open()">Back to cases</button>'
+  }
+ }
+ let lastLab
+ function report(){
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(lastLab,null,2)],{type:'application/json'}))
+  link.download='sla-'+lastLab.run+'.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }
  function render(){
   clearTimeout(timer)
   const rows=state.cases
@@ -118,7 +175,7 @@ const ops=(()=>{
   const visible=sets[filter].filter(c=>c.ref.toUpperCase().includes(term))
   if(offset>=visible.length)offset=0
   view.innerHTML=`<section><div><h1>Case operations</h1><p>${window.cloudCases?'Lakebase':'PostgreSQL'} · ${esc(state.user)} · ${analyst?'Analyst':state.checker?'Checker':'Reader'} · ${scale?'90-day history':'Issuer replay'}</p></div>
-   <div class=row><button onclick="ops.toggle()">${scale?"Show replay":"Show history"}</button><button onclick="ops.refresh()">Refresh</button>${window.hosted||state.user==='reader'?'':`<button onclick="sessionStorage.removeItem('rq-ops');location.reload()">Sign out</button>`}</div></section>
+   <div class=row>${window.cloudCases&&!selected?'<button onclick="ops.lab()">Simulation lab</button>':''}<button onclick="ops.toggle()">${scale?"Show replay":"Show history"}</button><button onclick="ops.refresh()">Refresh</button>${window.hosted||state.user==='reader'?'':`<button onclick="sessionStorage.removeItem('rq-ops');location.reload()">Sign out</button>`}</div></section>
    <div class=stats>${metrics.map(([k,n,sub])=>`<div class=box>${k}<b>${n}</b><small>${sub}</small></div>`).join('')}</div>
    ${state.checker&&!selected?supervisor(active,closed,sets['Due soon']):''}
    <div class=box><section><b>Active workload　${Object.entries(state.workload).map(([n,v])=>esc(n)+' · '+v).join('　')}</b>
@@ -155,6 +212,6 @@ const ops=(()=>{
   draw()
   scrollTo(0,0)
  }
- return {download,brief,find:q=>{term=q.trim().toUpperCase();offset=0;render()},clear:()=>{term='';offset=0;render()},toggle:()=>{scale=!scale;term='';offset=0;filter='Active';open()},open,act,evidence,jump,refresh:()=>open(ref,selectedRun),choose:r=>selectedRun=r,
+ return {lab,report,download,brief,find:q=>{term=q.trim().toUpperCase();offset=0;render()},clear:()=>{term='';offset=0;render()},toggle:()=>{scale=!scale;term='';offset=0;filter='Active';open()},open,act,evidence,jump,refresh:()=>open(ref,selectedRun),choose:r=>selectedRun=r,
   move:n=>{offset+=n;render()},select:i=>{ref=state.cases[i].ref;if(window.cloudCases)open(ref,selectedRun);else render()},filter:s=>{filter=s;offset=0;render()}}
 })()

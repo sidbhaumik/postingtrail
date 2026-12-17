@@ -125,6 +125,40 @@ class CloudCases(unittest.TestCase):
             model.assert_called_once()
 
 
+    def test_lab_lifecycle(self):
+        before=self.desk.executive(A)
+        self.assertFalse(self.call(C,'lab')['cases'])
+        for user,op in [('reader','lab'),(C,'simulate')]:
+            with self.assertRaises(PermissionError):
+                self.call(user,op)
+        run=self.call(A,'simulate')
+        self.assertEqual(run['run'],self.call(B,'simulate')['run'])
+        self.assertEqual([c['owner'] for c in run['cases']],['Duplicate specialist','Generalist'])
+        self.assertEqual([c['openingGap'] for c in run['cases']],[24500,130000])
+        self.assertEqual(self.desk.simulation(tick=True),self.now+timedelta(minutes=3))
+        self.now+=timedelta(minutes=3)
+        self.assertEqual(len(self.call(C,'lab')['cases'][0]['events']),1)
+        for _ in range(2):
+            self.assertEqual(self.desk.simulation(tick=True),self.now+timedelta(minutes=1))
+        self.now+=timedelta(minutes=1)
+        self.assertIsNone(self.desk.simulation(tick=True))
+        self.assertIsNone(self.desk.simulation(tick=True))
+        for case in self.call(C,'lab')['cases']:
+            self.assertEqual([e['action'] for e in case['events']],['Opened','SLA warning','SLA escalation'])
+            self.assertEqual([e['actor'] for e in case['events']],[A,'system','system'])
+        self.assertEqual(before,self.desk.executive(A))
+        self.assertNotEqual(self.call(A,'simulate')['run'],run['run'])
+        with self.desk.connection() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM rq_lab_events').fetchone()[0],8)
+
+    def test_lab_missed_warning(self):
+        self.call(A,'simulate')
+        self.now+=timedelta(minutes=6)
+        self.desk.simulation(tick=True)
+        for case in self.call(C,'lab')['cases']:
+            self.assertEqual([e['action'] for e in case['events']],['Opened','SLA escalation'])
+
+
 class Routing(unittest.TestCase):
     def test_limits_and_specialist_overflow(self):
         from prototype.operations import routing

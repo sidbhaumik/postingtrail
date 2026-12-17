@@ -34,6 +34,16 @@ def routing(group, analysts, workload, policy):
                 policy=policy.get('revision','default-v1'))
 
 
+def advance_sla(cases,now,append):
+    for case in cases:
+        if case['status']!='Closed' and not case['escalated'] and now>=datetime.fromisoformat(case['due']):
+            case['escalated']=True
+            append(case,'system','SLA escalation','Routed to checker queue')
+        elif (case['status']!='Closed' and not case['escalated'] and not case.get('warned')
+              and case.get('warnAt') and now>=datetime.fromisoformat(case['warnAt'])):
+            case['warned']=True
+            append(case,'system','SLA warning','Due soon. Review before the deadline.')
+
 DDL = """
 CREATE TABLE IF NOT EXISTS rq_case_events(
     ref text NOT NULL, version int NOT NULL, data jsonb NOT NULL,
@@ -118,14 +128,7 @@ class Desk:
             def workload(name):
                 return sum(c['owner']==name and c['status']!='Closed' for c in cases.values())
 
-            for case in cases.values():
-                if case['status']!='Closed' and not case['escalated'] and now>=datetime.fromisoformat(case['due']):
-                    case['escalated']=True
-                    append(case,'system','SLA escalation','Routed to checker queue')
-                elif (case['status']!='Closed' and not case['escalated'] and not case.get('warned')
-                      and case.get('warnAt') and now>=datetime.fromisoformat(case['warnAt'])):
-                    case['warned']=True
-                    append(case,'system','SLA warning','Due soon. Review before the deadline.')
+            advance_sla(cases.values(),now,append)
 
             if op=='import':
                 if not replay or replay['scenario']!='warehouse':

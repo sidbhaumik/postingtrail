@@ -1,6 +1,7 @@
 """Case state belongs to the app. Warehouse reads always use the requesting user."""
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from uuid import uuid4
 import json
 import os
 from pathlib import Path
@@ -8,11 +9,11 @@ from threading import Lock, Event, Thread
 from psycopg.types.json import Jsonb
 
 if __package__:
-    from prototype.operations import Desk, DDL, Conflict
+    from prototype.operations import Desk, DDL, Conflict, advance_sla, routing
 else:
-    from operations import Desk, DDL, Conflict
+    from operations import Desk, DDL, Conflict, advance_sla, routing
 
-OPS={'brief','list','import','note','submit','escalate','assign','return','approve'}
+OPS={'lab','simulate','brief','list','import','note','submit','escalate','assign','return','approve'}
 SEED=Path(__file__).with_name('replay_seed.json')
 
 
@@ -77,6 +78,12 @@ class CloudDesk(Desk):
             with self.connection() as db:
                 db.execute('SELECT pg_advisory_xact_lock(7491881)')
                 db.execute(DDL)
+                db.execute("""CREATE TABLE IF NOT EXISTS rq_lab_events(
+                    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    run_id text NOT NULL, ref text NOT NULL, action text NOT NULL,
+                    data jsonb NOT NULL, UNIQUE(run_id,ref,action));
+                    CREATE OR REPLACE TRIGGER rq_lab_guard BEFORE UPDATE OR DELETE OR TRUNCATE
+                    ON rq_lab_events FOR EACH STATEMENT EXECUTE FUNCTION rq_no_edits()""")
                 db.execute("""CREATE TABLE IF NOT EXISTS rq_case_migrations(
                     revision text PRIMARY KEY, imported_at timestamptz DEFAULT now())""")
                 if self.seed and self.seed.exists() and db.execute("""INSERT INTO rq_case_migrations
@@ -103,12 +110,59 @@ class CloudDesk(Desk):
             db.execute('INSERT INTO rq_case_events VALUES (%s,%s,%s)',(ref,version+1,Jsonb(change)))
         print('Imported synthetic replay',len(latest),'cases',len(rows),'events',flush=True)
 
+    def simulation(self,actor=None,*,tick=False):
+        """One shared, immutable drill at a time. Polls never drive the clock."""
+        with self.connection() as db:
+            db.execute('SELECT pg_advisory_xact_lock(7491882)')
+            now=self.clock()
+            rows=db.execute("""SELECT run_id,ref,data FROM rq_lab_events
+                WHERE run_id=(SELECT run_id FROM rq_lab_events ORDER BY seq DESC LIMIT 1)
+                ORDER BY seq""").fetchall()
+            cases={}
+            run=None
+            for run,ref,event in rows:
+                cases.setdefault(ref,dict(ref=ref,events=[]))['events'].append(event)
+                cases[ref].update(event['state'])
+
+            def append(case,user,action,note=''):
+                state={k:v for k,v in case.items() if k not in ('ref','events')}
+                event=dict(actor=user,time=now.isoformat(),action=action,note=note,state=state)
+                db.execute('INSERT INTO rq_lab_events(run_id,ref,action,data) VALUES (%s,%s,%s,%s)',
+                           (run,case['ref'],action,Jsonb(event)))
+                case['events'].append(event)
+
+            if tick:
+                advance_sla(cases.values(),now,append)
+            if actor and all(c['escalated'] for c in cases.values()):
+                run=uuid4().hex
+                cases={}
+                policy=dict(revision='lab-v1',minutes={'2':8},thresholdCents=100000,
+                            highMinutes=4,exceptions={'Possible duplicate':4},
+                            skills={'Duplicate specialist':['Possible duplicate']})
+                for ref,result,cleared,posted in [('LAB-01','Possible duplicate',24500,49000),
+                                                 ('LAB-02','Amount mismatch',150000,20000)]:
+                    def load(owner):
+                        return sum(c['owner']==owner for c in cases.values())
+                    route=routing(dict(priority=2,result=result,cleared=cleared,posted=posted),
+                                  ('Generalist','Duplicate specialist'),load,policy)
+                    span=timedelta(minutes=route['slaMinutes'])
+                    case=dict(ref=ref,result=result,events=[],status='Open',escalated=False,
+                              created=now.isoformat(),warnAt=(now+span*.75).isoformat(),
+                              due=(now+span).isoformat(),**route)
+                    cases[ref]=case
+                    append(case,actor,'Opened','Synthetic assignment')
+            if tick:
+                return min((datetime.fromisoformat(c['due' if c.get('warned') else 'warnAt'])
+                            for c in cases.values() if not c['escalated']),default=None)
+            return dict(run=run,now=now.isoformat(),cases=list(cases.values()))
+
     def monitor(self):
         # Sleep until a deadline or a new import. Recheck overdue cases after restarts.
         def worker():
             while not self.shutdown.is_set():
                 self.wake.clear()
                 try:
+                    lab_due=self.simulation(tick=True)
                     self.perform('system',{'op':'tick'})
                     with self.connection() as db:
                         due=db.execute("""SELECT min((CASE WHEN state ? 'warnAt' AND NOT (state ? 'warned')
@@ -116,6 +170,8 @@ class CloudDesk(Desk):
                             FROM (SELECT DISTINCT ON(ref) data->'state' AS state
                                   FROM rq_case_events ORDER BY ref,version DESC) latest
                             WHERE state->>'status'<>'Closed' AND state->>'escalated'='false'""").fetchone()[0]
+                    if lab_due and (due is None or lab_due<due):
+                        due=lab_due
                     delay=max(1,(due-self.clock()).total_seconds()) if due else None
                 except Exception:
                     print('Case SLA check failed. Retrying.',flush=True)
@@ -148,6 +204,13 @@ class CloudDesk(Desk):
             raise PermissionError()
         self.setup()
         op=req['op']
+        if op in ('simulate','lab'):
+            if op=='simulate' and name not in self.analysts:
+                raise PermissionError()
+            result=self.simulation(name if op=='simulate' else None)
+            if op=='simulate':
+                self.wake.set()
+            return dict(result,canStart=name in self.analysts)
         source=req.get('source','demo')
         if source not in ('demo','scale'):
             raise ValueError('Unknown case queue')
