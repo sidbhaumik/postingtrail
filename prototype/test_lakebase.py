@@ -56,7 +56,8 @@ class ActivityTests(unittest.TestCase):
         store=Activity(local,schema)
         try:
             event=store.start('analyst','investigate',{})
-            answer=dict(state='generated',claims=[dict(text='sensitive',sources=['policy'])])
+            answer=dict(state='generated',semantic=dict(rubric='test',models=['a','b'],
+                        decisions=[dict(status='disputed',votes=['supported','unsupported'])]),claims=[dict(text='sensitive',sources=['policy'])])
             quality.record(store,event[0],'Investigation',answer,dict(model='test',prompt='hash',calls=2,rejected=1),321)
             body=dict(responseId=answer['responseId'],rating='citation')
             with self.assertRaises(PermissionError):
@@ -69,7 +70,9 @@ class ActivityTests(unittest.TestCase):
             self.assertTrue(quality.rate(store,'analyst',body)['saved'])
             with self.assertRaises(PermissionError):
                 quality.rate(store,'analyst',body)
-            row,=quality.summary(store)['rows']
+            report=quality.summary(store)
+            self.assertEqual(report['judgments'],[dict(rubric='test',models=['a','b'],status='disputed',count=1)])
+            row,=report['rows']
             self.assertEqual((row['requests'],row['p95'],row['policy'],row['citation'],row['rejected']),(1,321,1,1,1))
             with quality.connection(store) as db:
                 self.assertNotIn('sensitive',str(db.execute('SELECT * FROM ai_response').fetchall()))

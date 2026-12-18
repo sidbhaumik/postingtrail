@@ -5,7 +5,7 @@ import argparse
 import re
 
 ROOT=Path(__file__).resolve().parent
-FILES="""archive.py archive.js copilot.py engine.py engine.js engine.sql executive.py executive.js
+FILES="""archive.py archive.js grounding.py copilot.py engine.py engine.js engine.sql executive.py executive.js
 knowledge.py operations.py panel.js policies.js scale.js scale_metrics.py platform_metrics.sql
 snapshot.sql documents/CTL-302.md documents/EVD-301.md documents/REV-303.md""".split()
 

@@ -47,6 +47,8 @@ def record(store,rid,label,result,stats,elapsed):
     state=answer.get('state','generated' if claims else 'fallback') if ok else 'error'
     stats.update(claims=len(claims),citations=sum(len(c['sources']) for c in claims),
                  policy=sum(any(k=='policy' or k.startswith('guide') for k in c['sources']) for c in claims))
+    if answer.get('semantic'):
+        stats['semantic']=answer['semantic']
     model=stats.pop('model','—')
     prompt=stats.pop('prompt','—')
     with connection(store) as db:
@@ -87,5 +89,12 @@ def summary(store):
             FROM ai_response LEFT JOIN ai_rating USING(request_id)
             WHERE ai_response.recorded_at>=now()-interval '30 days'
             GROUP BY surface,model,prompt ORDER BY 4 DESC,surface""").fetchall()
+        verdicts=db.execute("""SELECT checks->'semantic'->>'rubric',
+              checks->'semantic'->'models',item->>'status',count(*)
+            FROM ai_response CROSS JOIN LATERAL
+              jsonb_array_elements(checks->'semantic'->'decisions') AS item
+            WHERE recorded_at>=now()-interval '30 days'
+            GROUP BY 1,2,3 ORDER BY 1,3""").fetchall()
     keys='surface model prompt requests generated fallback insufficient errors p95 calls rejected claims policy ratings helpful incorrect citation unclear'.split()
-    return dict(rows=[dict(zip(keys,r)) for r in rows])
+    return dict(rows=[dict(zip(keys,r)) for r in rows],
+                judgments=[dict(rubric=r,models=m,status=s,count=n) for r,m,s,n in verdicts])

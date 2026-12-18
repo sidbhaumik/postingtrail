@@ -144,3 +144,33 @@ python prototype/regression.py --profile "$PROFILE" --live
 ```
 
 With a profile, the runner logs aggregate metrics and configuration to the user's Reconiq AI quality MLflow experiment, verifies metric readback and exits nonzero on regression. Omitting --live with a profile logs the saved baseline. Twelve questions test first rank and top three retrieval. The first six also check whether the answer cites the expected supplementary passage. Thresholds are 10/12, 12/12 and 6/6 respectively. A citation match cannot establish that the answer correctly interprets the passage. Live runs are on demand and consume workspace capacity. No per-request text traces are exported.
+
+### Semantic groundedness
+
+In hosted **Copilot**, enable **Check each answer claim against its citations** before asking about a synthetic purchase. The setting is opt-in because it adds latency and two model requests per claim. Search-only, case briefs, executive summaries, history and answers without generated claims skip the check. Judges use the signed-in caller's Model Serving permissions. No endpoint is provisioned.
+
+Reconiq sends each claim and only the evidence referenced by that claim separately to Qwen3 Next 80B and Llama 3.3 70B. Expand the verdict beside the claim to compare votes and review the original sources. The app keeps the answer visible for human review. These checks never update a transaction, policy or case.
+
+| Verdict | Meaning |
+|---|---|
+| Supported | Both judges found support for every material assertion. |
+| Insufficient support | Both found a gap, such as inferring a completed refund from a refund procedure. |
+| Contradicted | Both found a conflict with the supplied evidence. |
+| Judges disagree | Two valid votes differ. Review the sources. |
+| Check unavailable | At least one call failed or returned invalid output. |
+
+**Workspace access → AI governance** reports the last 30 days of recorded opt-in checks, including hosted test requests. Lakebase retains verdicts, model endpoint names and the rubric hash in the response metadata. Question, claim and passage text are excluded from those metrics. Generation attempts and validation rejections count the answer model only. End-to-end request latency includes the judges.
+
+Run the control set before the hosted regression, using a profile with app, warehouse and model access.
+
+```sh
+python prototype/regression.py --profile "$PROFILE" --controls
+python prototype/regression.py --profile "$PROFILE" --live --semantic --spacing 20
+```
+
+The controls contain two examples per substantive class. They check the exact rubric on known examples, not general accuracy. The hosted regression reuses the existing 12 retrieval questions. Only the first six generate answers. Numeric per-question metrics follow fixture order starting at 1. MLflow receives no raw claims or passages from this runner. It records the model names, rubric hash, corpus revision for live runs, verdict counts, coverage, agreement and the strict pass gate.
+
+- Coverage is the share of generated claims with two valid votes. An answer without claims cannot pass.
+- Groundedness is the share of evaluated claims supported by both judges. The potential hallucination rate counts only matching unsupported or contradicted votes. Disagreements remain in the denominator of both rates. The rates are omitted when nothing could be evaluated.
+- The live semantic gate requires the existing retrieval and citation thresholds and six fully supported answers. Missing answers, disagreements and unavailable checks fail the gate. Review those categories separately before concluding that quality declined.
+- The judges measure support in selected evidence. They can share biases, miss errors or agree on incorrect source material. They do not assess completeness or policy applicability beyond the evidence provided.

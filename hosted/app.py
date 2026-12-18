@@ -17,6 +17,7 @@ from cloud_cases import CloudDesk, OPS
 from operations import Conflict
 from archive import Archive
 from copilot import investigate, TRACE
+from grounding import assess
 import quality
 from engine import Engine
 from executive import report, briefing
@@ -67,10 +68,10 @@ def identity(headers):
     return name.strip().lower(),token
 
 
-def transport(token):
+def transport(token,timeout=90):
     # Explicit per-request auth. Do not fall back to the app service principal.
     client=ApiClient(Config(host=os.environ['DATABRICKS_HOST'],token=token,
-                            auth_type='pat',http_timeout_seconds=90,retry_timeout_seconds=10))
+                            auth_type='pat',http_timeout_seconds=timeout,retry_timeout_seconds=10))
     def call(path,payload=None):
         try:
             return client.do('POST' if payload is not None else 'GET',path,body=payload)
@@ -144,6 +145,8 @@ def read(action,body,token,name=None):
         hits,revision=[],None
     result={} if action=='search' else investigate(args.profile,q,row,
         [h for h in hits if h['doc']!=row['policy_id']][:2])
+    if action=='investigate' and body.get('judge') is True and result.get('claims'):
+        result['semantic']=assess(transport(token,timeout=20),result)
     return dict(result,hits=hits,revision=revision)
 
 

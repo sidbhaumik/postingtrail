@@ -57,11 +57,12 @@ function table(rows){
 let stamp, revisionId, investigation
 async function ask(q,search=false){
  const x=records(run)[selected]
- const request=investigation={q,search,pending:true}
+ const judge=!!document.getElementById('judgeClaims')?.checked
+ const request=investigation={q,search,judge,pending:true}
  draw()
  try{
   const response=await fetch(search?'/api/search':'/api/investigate',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({timestamp:stamp,revision:revisionId,run:x.run_id,ref:x.purchase_ref,question:q})})
+   body:JSON.stringify({timestamp:stamp,revision:revisionId,run:x.run_id,ref:x.purchase_ref,question:q,judge})})
   if(!response.ok)throw Error(response.status===409?'Snapshot changed. Refresh data and retry.':'Request unavailable. Try again.')
   request.result=await response.json()
  }catch(e){request.error=e.message}
@@ -87,8 +88,8 @@ function copilotPanel(x){
    output+='<p class=tag>'+esc(result.model)+' · Run '+x.run_id+'</p>'
    if(result.state==='generated'){
     output+='<p>AI-generated · Verify against the cited records</p>'
-    for(const claim of result.claims){
-     output+='<div class=box>'+esc(claim.text)+claim.sources.map(k=>
+    for(const [i,claim] of result.claims.entries()){
+     output+='<div class=box>'+esc(claim.text)+(window.aiQuality?.verdict(result.semantic,i)||'')+claim.sources.map(k=>
       '<details><summary>Source · '+esc(k)+'</summary><p>'+esc(result.evidence[k])+'</p></details>').join('')+'</div>'
     }
     if(window.aiQuality)output+=aiQuality.feedback(result)
@@ -102,6 +103,7 @@ function copilotPanel(x){
  return `<div class=box><h2>Investigation copilot</h2>
  <small>Databricks · Read only · Synthetic data only</small>
  <p>Questions and selected evidence go to Model Serving using ${window.hosted?'your Databricks permissions':'the server profile'}.</p>
+ ${window.aiQuality?`<p><label><input id=judgeClaims type=checkbox ${a?.judge?'checked':''} ${a?.pending?'disabled':''}> Check each answer claim against its citations</label><br><small>Two extra model calls per claim · Adds latency · Search only skips this check</small></p>`:''}
  <form onsubmit="event.preventDefault();ask(this.elements.q.value,event.submitter?.value==='search')">
  <input name=q aria-label="Question" required maxlength=600 placeholder="Ask about this purchase">
  <button class=primary ${a?.pending?'disabled':''}>Ask</button><button value="search" ${a?.pending?'disabled':''}>Search policies</button></form>

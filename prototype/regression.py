@@ -23,7 +23,7 @@ def scores(rows):
     return result
 
 
-def live(w):
+def live(w,semantic=False,spacing=0):
     import requests
     url=w.apps.get('reconiq').url.rstrip('/')
     if not url.startswith('https://reconiq-') or not url.endswith('.databricksapps.com'):
@@ -39,8 +39,10 @@ def live(w):
     rows=[]
     revisions=set()
     for i,fixture in enumerate(FIXTURES):
+        if semantic and 0<i<6 and spacing:
+            time.sleep(spacing)
         data=request_app('investigate' if i<6 else 'search',revision=snapshot,run=1,
-                  ref='TXN-104829',question=fixture['inputs']['question'])
+                  ref='TXN-104829',question=fixture['inputs']['question'],judge=semantic and i<6)
         revisions.add(data.get('revision'))
         if None in revisions or len(revisions)!=1:
             raise RuntimeError('Policy corpus unavailable or changed during evaluation')
@@ -52,8 +54,65 @@ def live(w):
                     text=data['evidence'][k]
                     cited.append(text.split()[0]+':'+text.split('§')[1].split()[0])
         rows.append(dict(expectations=fixture['expectations'],outputs=dict(ranked=ranked,cited=cited)))
+        if semantic and i<6:
+            rows[-1]['judgment']=data.get('semantic')
+            rows[-1]['claim_count']=len(data.get('claims',[]))
+            print('Verdicts', [d['status'] for d in (data.get('semantic') or {}).get('decisions',[])],flush=True)
         print('Evaluated',i+1,fixture['expectations']['target'],flush=True)
     return rows,revisions.pop()
+
+
+def semantic_scores(rows):
+    from grounding import MODELS, VERSION, STATES, LABELS
+    from collections import Counter
+    counts=Counter()
+    complete=0
+    per_question={}
+    for i,row in enumerate(rows[:6]):
+        key=f'answer_{i+1}_fully_supported'
+        per_question[key]=0
+        block=row.get('judgment')
+        if not block:
+            counts['unavailable']+=row['claim_count']
+            continue
+        if block['models']!=list(MODELS) or block['rubric']!=VERSION:
+            raise ValueError('Judge configuration changed')
+        decisions=block['decisions']
+        if len(decisions)!=row['claim_count']:
+            raise ValueError('Incomplete judgment')
+        if decisions and all(d['status']=='supported' for d in decisions):
+            complete+=1
+            per_question[key]=1
+        for d in decisions:
+            if d['status'] not in STATES:
+                raise ValueError('Unknown status')
+            counts[d['status']]+=1
+    total=sum(counts.values())
+    evaluated=total-counts['unavailable']
+    result={f'claims_{k}':counts[k] for k in STATES}
+    result.update(per_question)
+    result.update(fully_supported_answers=complete,judge_coverage=evaluated/total if total else 0)
+    if evaluated:
+        result.update(groundedness=counts['supported']/evaluated,
+                      potential_hallucination_rate=(counts['unsupported']+counts['contradicted'])/evaluated,
+                      agreement=sum(counts[k] for k in LABELS)/evaluated)
+    return result
+
+
+def calibrate(w):
+    from grounding import controls,MODELS,VERSION
+    def call(path,body):
+        try:
+            return w.api_client.do('POST',path,body=body)
+        except Exception as exc:
+            raise OSError('Judge unavailable') from exc
+    rows=controls(call)
+    metrics={'control_accuracy':sum(r['target']==r['status'] for r in rows)/len(rows)}
+    for i in range(len(MODELS)):
+        metrics[f'judge_{i+1}_accuracy']=sum(r['target']==r['votes'][i] for r in rows)/len(rows)
+    log(w,metrics,dict(mode='judge-controls',rubric=VERSION,judges=','.join(MODELS),examples=len(rows)))
+    if metrics['control_accuracy']<1:
+        raise SystemExit('Judge control failed or unavailable')
 
 
 def log(w,metrics,params):
@@ -84,21 +143,40 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--profile')
     parser.add_argument('--live',action='store_true')
+    parser.add_argument('--semantic',action='store_true',help='Require paired semantic verdicts for live answers')
+    parser.add_argument('--controls',action='store_true',help='Score labeled controls only')
+    parser.add_argument('--spacing',type=int,default=0,help='Seconds between semantic requests')
     args=parser.parse_args()
+    if args.spacing<0:
+        parser.error('Use nonnegative spacing')
+    if args.controls and (not args.profile or args.live or args.semantic):
+        parser.error('--controls requires only --profile')
+    if args.semantic and not args.live:
+        parser.error('--semantic requires --live')
     if args.live and not args.profile:
         parser.error('--live requires --profile')
     if args.profile:
         from databricks.sdk import WorkspaceClient
         w=WorkspaceClient(profile=args.profile)
-    rows,revision=live(w) if args.live else (FIXTURES,BASELINE['revision'])
+    if args.controls:
+        calibrate(w)
+        raise SystemExit(0)
+    rows,revision=live(w,args.semantic,args.spacing) if args.live else (FIXTURES,BASELINE['revision'])
     metrics=scores(rows)
     thresholds={'first_hit':10/12,'top_three':1.,'guide_cited':1.}
     failed=[k for k,v in thresholds.items() if metrics[k]<v]
+    extra={}
+    if args.semantic:
+        from grounding import VERSION, MODELS
+        extra=dict(rubric=VERSION,judges=','.join(MODELS))
+        metrics.update(semantic_scores(rows))
+        if metrics['fully_supported_answers']!=6:
+            failed.append('semantic support or coverage')
     metrics['gate_passed']=float(not failed)
     print(metrics,flush=True)
     if args.profile:
         from copilot import MODEL,SYSTEM
-        log(w,metrics,dict(mode='hosted' if args.live else 'saved-baseline',revision=revision,
+        log(w,metrics,dict(**extra,mode='semantic' if args.semantic else 'hosted' if args.live else 'saved-baseline',revision=revision,
                           retrieval_examples=12,answer_examples=6,model=MODEL if args.live else 'unrecorded',
                           prompt=hashlib.sha256(SYSTEM.encode()).hexdigest()[:12] if args.live else 'unrecorded'))
     if failed:
