@@ -16,7 +16,8 @@ from lakebase_store import Activity
 from cloud_cases import CloudDesk, OPS
 from operations import Conflict
 from archive import Archive
-from copilot import investigate
+from copilot import investigate, TRACE
+import quality
 from engine import Engine
 from executive import report, briefing
 from knowledge import Library, sql
@@ -33,7 +34,7 @@ if activity and os.getenv('RECONIQ_ANALYSTS'):
     desk=CloudDesk(activity,os.environ['RECONIQ_ANALYSTS'].split(','),
                    list(filter(None,os.getenv('RECONIQ_CHECKERS','').split(','))))
     ASSETS.add('operations.js')
-    READS.add('cases')
+    READS.update({'cases','quality','rating'})
 
 
 @asynccontextmanager
@@ -90,6 +91,14 @@ def snapshot(args):
 
 
 def read(action,body,token,name=None):
+    if action=='quality':
+        if not desk or desk.role(name)=='reader':
+            raise PermissionError()
+        return quality.summary(activity)
+    if action=='rating':
+        if not desk:
+            raise PermissionError()
+        return quality.rate(activity,name,body)
     if action=='archive' and body.get('op') not in ('list','detail','summary','ask'):
         raise PermissionError()
     args=SimpleNamespace(profile=transport(token),warehouse=os.environ['DATABRICKS_WAREHOUSE_ID'])
@@ -149,6 +158,9 @@ def dispatch(name,action,body,token):
         event=activity.start(name,action,body)
     except Exception:
         return JSONResponse({'error':'Activity unavailable. Request blocked.'},503)
+    stats=dict(calls=0,rejected=0)
+    marker=TRACE.set(stats)
+    started=time.monotonic()
     try:
         result=read(action,body,token,name)
     except Conflict:
@@ -169,6 +181,14 @@ def dispatch(name,action,body,token):
         result=JSONResponse({'error':'Invalid request or unavailable record.'},400)
     except Exception:
         result=JSONResponse({'error':'Check Lakebase, SQL warehouse and workspace access.'},503)
+    finally:
+        TRACE.reset(marker)
+    label=quality.surface(action,body)
+    if label:
+        try:
+            quality.record(activity,event[0],label,result,stats,round((time.monotonic()-started)*1000))
+        except Exception:
+            print('AI measurement unavailable',flush=True)
     try:
         activity.record(event,getattr(result,'status_code',200))
     except Exception:

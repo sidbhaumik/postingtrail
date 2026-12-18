@@ -1,8 +1,18 @@
 """Grounded issuer investigations. Only one server-selected row enters the model."""
-import json
 import re
 import subprocess
 from tempfile import NamedTemporaryFile
+import json
+import hashlib
+from contextvars import ContextVar
+
+TRACE=ContextVar('ai_checks',default=None)
+
+
+def count_rejection():
+    stats=TRACE.get()
+    if stats is not None:
+        stats['rejected']+=1
 
 MODEL = 'databricks-gpt-oss-120b'
 SYSTEM = """Answer the analyst's question about this one synthetic purchase at the selected snapshot.
@@ -39,6 +49,9 @@ def sources(row):
 
 
 def invoke(profile, question, facts, system=SYSTEM):
+    stats=TRACE.get()
+    if stats is not None:
+        stats.update(calls=stats['calls']+1,model=MODEL,prompt=hashlib.sha256(system.encode()).hexdigest()[:12])
     body = dict(messages=[dict(role="system", content=system),
                 dict(role='user',content=json.dumps(dict(question=question,evidence=facts)))],
                 max_tokens=3200,reasoning_effort='low')
@@ -53,7 +66,15 @@ def invoke(profile, question, facts, system=SYSTEM):
     return json.loads(result.stdout)['choices'][0]['message']['content']
 
 
-def validate(raw, facts):
+def validate(raw,facts):
+    try:
+        return _validate(raw,facts)
+    except (KeyError,ValueError,TypeError,IndexError,AttributeError):
+        count_rejection()
+        raise
+
+
+def _validate(raw, facts):
     claims = json.loads(raw.strip().removeprefix('```json').removesuffix('```'))
     if not isinstance(claims,list) or len(claims)>3:
         raise ValueError()

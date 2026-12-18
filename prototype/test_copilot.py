@@ -28,3 +28,18 @@ class Tests(unittest.TestCase):
             result=investigate('test','Explain',ROW)
             self.assertEqual(state,result['state'])
             self.assertFalse(result['claims'])
+
+    def test_retry_telemetry(self):
+        from copilot import TRACE
+        stats=dict(calls=0,rejected=0)
+        token=TRACE.set(stats)
+        try:
+            outputs=iter(['[{"text":"$999.00","sources":["posting"]}]','[{"text":"$5.00","sources":["posting"]}]'])
+            def model(path,body):
+                return {'choices':[{'message':{'content':next(outputs)}}]}
+            answer=investigate(model,'Explain',ROW)
+            self.assertEqual(answer['state'],'generated')
+            self.assertEqual((stats['calls'],stats['rejected']),(2,1))
+            self.assertEqual(len(stats['prompt']),12)
+        finally:
+            TRACE.reset(token)

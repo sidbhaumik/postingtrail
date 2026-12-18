@@ -8,11 +8,13 @@ import psycopg
 from psycopg import sql
 
 if __package__:
+    from . import quality
     from .cloud_cases import OPS
 else:
+    import quality
     from cloud_cases import OPS
 
-ACTIONS = {'cases':OPS,'archive': {'list','detail','ask','summary'},
+ACTIONS = {'quality':{'read'},'rating':{'read'},'cases':OPS,'archive': {'list','detail','ask','summary'},
            'scale': {'read'}, 'engine': {'read'}, 'executive': {'read'},
            'snapshot': {'read'}, 'search': {'read'}, 'investigate': {'read'}}
 DDL = """
@@ -73,6 +75,7 @@ class Activity:
                 db.execute(sql.SQL('REVOKE ALL ON SCHEMA ') + name + sql.SQL(' FROM PUBLIC'))
                 db.execute("SELECT set_config('search_path',quote_ident(%s),true)",(self.schema,))
                 db.execute(DDL)
+                db.execute(quality.DDL)
             self.ready=True
 
     def record(self,event,status):

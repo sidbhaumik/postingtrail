@@ -22,7 +22,7 @@ const executive=(()=>{
   const b=data.brief
   return `<div id=brief class=box><section><b>Daily operations briefing</b><button class=primary onclick="executive.open(${data.run},true)">${b?'Regenerate':'Generate AI brief'}</button></section>
   ${!b?'<small>On demand · Sends aggregate replay and queue metrics to Databricks Model Serving.</small>':b.model?
-   '<small>AI-generated · Verify against sources · '+esc(b.model)+'</small>'+b.claims.map(c=>`<p>${esc(c.text)}</p><details><summary>Sources · ${esc(c.sources.join(', '))}</summary>${c.sources.map(s=>'<p>'+esc(b.facts[s])+'</p>').join('')}</details>`).join(''):
+   '<small>AI-generated · Verify against sources · '+esc(b.model)+'</small>'+b.claims.map(c=>`<p>${esc(c.text)}</p><details><summary>Sources · ${esc(c.sources.join(', '))}</summary>${c.sources.map(s=>'<p>'+esc(b.facts[s])+'</p>').join('')}</details>`).join('')+(window.aiQuality?.feedback(b)||''):
    '<p>AI unavailable or validation failed. Calculated facts only.</p>'+Object.values(b.facts).map(t=>'<p>'+esc(t)+'</p>').join('')}</div>`
  }
  function render(){

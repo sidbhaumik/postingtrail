@@ -62,6 +62,7 @@ const ops=(()=>{
    const data=await api({op:'brief',ref:c.ref,version:c.version})
    panel.innerHTML='<small>'+esc(data.model)+' · v'+c.version+' · Verify before acting</small>'+
     (data.claims.length?data.claims.map(x=>'<p>'+esc(x.text)+'</p><small>'+x.sources.map(k=>esc(k)+' · '+esc(data.evidence[k])).join('<br>')+'</small>').join(''):'<p>No supported summary. Review the linked records.</p>')
+  if(window.aiQuality)panel.innerHTML+=aiQuality.feedback(data)
   }catch(e){panel.textContent=e.message}
   finally{button.disabled=false}
  }

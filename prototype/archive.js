@@ -70,7 +70,7 @@ const archiveDesk=(()=>{
   ${['missing','unlinked'].includes(r.outcome)?'<p>One side is missing. Your question searches policies. The summary uses recorded events only.</p>':''}<form onsubmit="event.preventDefault();archiveDesk.ask(this.elements.q.value)">
   <input name=q style="flex:1" required maxlength=600 value="Explain this decision using the clearing and posting evidence."><button class=primary>Ask</button></form>
   ${a?`<p>${esc(a.model)} · ${esc(a.state)}</p>${a.claims.map(c=>`<p>${esc(c.text)} ${c.sources.map(k=>tag(k)).join(' ')}</p>`).join('')||'No supported answer. Review the source records.'}
-  <h2>Sources</h2>${offline?'Policy search unavailable.':a.evidence.guide1?'Supplementary guidance effective on the business date.':'No relevant guidance retrieved for this date.'}
+  ${window.aiQuality?.feedback(a)||''}<h2>Sources</h2>${offline?'Policy search unavailable.':a.evidence.guide1?'Supplementary guidance effective on the business date.':'No relevant guidance retrieved for this date.'}
   ${Object.entries(a.evidence).map(([k,v])=>`<p style="overflow-wrap:anywhere">${tag(k)} ${esc(v)}</p>`).join('')}`:'Policy retrieval uses the transaction date.'}</div>`
  }
  function back(){selected='';return request({...filters,page:offset,op:mode})}

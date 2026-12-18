@@ -127,3 +127,20 @@ An analyst edits elapsed minutes, warning percentage, absolute posting gap in US
 Preview impact replays historical S90 opening snapshots in timestamp and reference order, starting empty without closures. Counts describe changes in deadlines, warning times and routing, not measured productivity or predicted losses. Replay and historical labels are exact and may differ. Lab records are excluded. With no historical imports the preview has no sample. Preview never changes cases.
 
 The analyst submits with a reason. One proposal can be pending. The checker compares it with the active version and approves or rejects with a reason. Approval takes effect immediately for future openings only. Both decisions and case imports acquire the same transaction lock. Stale versions must reload. Use Version history to restore an older approved snapshot as a new proposal with the same review process. The simulation lab continues using its fixed test policy.
+
+## AI governance
+
+Open Workspace access → AI governance with an analyst or checker identity. The dashboard summarizes all recorded app AI requests from the past 30 days. It includes synthetic test traffic. It excludes plain searches and record-based summaries. Request latency covers server-side retrieval and generation, excluding the surrounding activity writes. P95 is computed per workflow, configured model endpoint and system prompt hash. Calls count attempts, including retries. Rejected outputs failed the shared format, citation or numeric validator. Executive-specific formatting checks are additional and do not increment this count.
+
+Generated answers can be rated once by the caller after a successful activity completion. Feedback categories are Helpful, Incorrect, Citation issue and Unclear. The append-only Lakebase tables ai_response and ai_rating store request identifiers, measurements and categories. The activity ledger links each ID to its caller. No raw model inputs or outputs go into these two tables. The dashboard window does not delete older records. Telemetry failures are logged and do not block the underlying answer. These counts are operational signals, not a semantic correctness score.
+
+### Regression checks
+
+Run from the repository root. CI scores the saved synthetic baseline in prototype/evaluation.json without cloud credentials. The live command uses the signed-in profile, hosted application, SQL warehouse and model endpoints. Run it from the same revision as the deployment so the recorded client-side prompt hash and endpoint label match the deployed code.
+
+```sh
+python prototype/regression.py
+python prototype/regression.py --profile "$PROFILE" --live
+```
+
+With a profile, the runner logs aggregate metrics and configuration to the user's Reconiq AI quality MLflow experiment, verifies metric readback and exits nonzero on regression. Omitting --live with a profile logs the saved baseline. Twelve questions test first rank and top three retrieval. The first six also check whether the answer cites the expected supplementary passage. Thresholds are 10/12, 12/12 and 6/6 respectively. A citation match cannot establish that the answer correctly interprets the passage. Live runs are on demand and consume workspace capacity. No per-request text traces are exported.

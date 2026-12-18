@@ -91,6 +91,7 @@ function copilotPanel(x){
      output+='<div class=box>'+esc(claim.text)+claim.sources.map(k=>
       '<details><summary>Source · '+esc(k)+'</summary><p>'+esc(result.evidence[k])+'</p></details>').join('')+'</div>'
     }
+    if(window.aiQuality)output+=aiQuality.feedback(result)
    }else{
     output+=result.state==='insufficient'?'<p>Insufficient evidence for that question.</p>':'<p>AI unavailable or citations failed validation. Source records only.</p>'
     output+=Object.entries(result.evidence).map(([k,v])=>'<details><summary>'+esc(k)+'</summary>'+esc(v)+'</details>').join('')
