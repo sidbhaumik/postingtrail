@@ -152,14 +152,15 @@ def dispatch(name,action,body,token):
     try:
         result=read(action,body,token,name)
     except Conflict:
-        result=JSONResponse({'error':'Case changed. Refresh before acting.'},409)
+        result=JSONResponse({'error':'Record changed. Refresh before acting.'},409)
     except PermissionError:
         result=JSONResponse({'error':'Access denied.'},403)
     except ValueError as exc:
         if action=='cases' and str(exc) in {
             'Refresh evidence with a later eligible run first.',
             'Open case, resolution code and evidence reference required.',
-            'Closed cases are read-only.', 'Already escalated.',
+            'Change at least one rule before submitting.',
+            'Keep at least one analyst available.', 'Closed cases are read-only.', 'Already escalated.',
             'Enter a note up to 1,000 characters and reference up to 200.'}:
             result=JSONResponse({'error':str(exc)},400)
         else:

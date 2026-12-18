@@ -159,6 +159,69 @@ class CloudCases(unittest.TestCase):
             self.assertEqual([e['action'] for e in case['events']],['Opened','SLA escalation'])
 
 
+    def test_policy_publication_and_rollback(self):
+        start=self.call(A,'rules')
+        self.assertEqual(start['current']['version'],1)
+        p=start['current']['policy'].copy()
+        del p['revision']
+        p.update(warning=50,unavailable=[A],exceptions={'Amount mismatch':10},capacity={B:1})
+        hist=replay()
+        for g in hist['groups']:
+            g['ref']='S90:'+g['ref']
+        self.desk.perform('system',dict(op='import',source='scale'),hist)
+        fields=dict(base=start['base'],policy=p)
+        preview=self.call(A,'previewRules',**fields)
+        self.assertEqual(preview['impact']['shorter'],5)
+        self.assertEqual(preview['impact']['overflow'],4)
+        self.assertEqual(self.call(A,'rules')['base'],start['base'])
+        proposed=self.call(A,'proposeRules',**fields)
+        self.assertEqual(proposed['current']['version'],1)
+        with self.assertRaises(Conflict):
+            self.call(B,'proposeRules',**fields)
+        with self.assertRaises(PermissionError):
+            self.call(A,'approveRules',base=proposed['base'])
+        with self.assertRaises(PermissionError):
+            self.call(C,'proposeRules',**fields)
+        approved=self.call(C,'approveRules',base=proposed['base'],policy={})
+        self.assertEqual(approved['current']['policy']['warning'],50)
+        with self.assertRaises(Conflict):
+            self.call(C,'approveRules',base=proposed['base'])
+        batch=replay()
+        batch['groups'][0]['ref']='NEW'
+        rows=self.desk.perform(A,dict(op='import'),batch)['cases']
+        new=next(c for c in rows if c['ref']=='NEW')
+        self.assertEqual((new['owner'],new['policy'],new['slaMinutes']),(B,'workflow-v2',10))
+        self.assertEqual(new['warnAt'],(self.now+timedelta(minutes=5)).isoformat())
+        old=next(c for c in rows if c['ref']=='TXN-0')
+        self.assertEqual(old['slaMinutes'],60)
+        restore=self.call(B,'proposeRules',restore=1,base=approved['base'])
+        result=self.call(C,'approveRules',base=restore['base'])
+        self.assertEqual(result['current']['policy']['warning'],75)
+        self.assertEqual(result['current']['version'],3)
+        self.assertEqual(len(result['history']),5)
+
+    def test_policy_validation_and_rejection(self):
+        start=self.call(C,'rules')
+        p=start['current']['policy'].copy()
+        del p['revision']
+        for change in (dict(warning=100),dict(unavailable=[A,B]),dict(skills={C:[]}),
+                       dict(capacity={A:0}),dict(minutes={'1':True}),dict(thresholdCents=0)):
+            with self.assertRaises(ValueError):
+                self.call(A,'proposeRules',policy=dict(p,**change),base=start['base'])
+        with self.assertRaises(PermissionError):
+            self.call('reader','rules')
+        pending=self.call(A,'proposeRules',policy=dict(p,warning=60),base=start['base'])
+        with self.assertRaises(ValueError):
+            self.call(C,'approveRules',base=pending['base'],reason=' ')
+        result=self.call(C,'rejectRules',base=pending['base'])
+        self.assertIsNone(result['pending'])
+        self.assertEqual(result['current'],start['current'])
+        with self.assertRaises(Exception) as ctx:
+            with self.desk.connection() as db:
+                db.execute('DELETE FROM rq_rule_events')
+        self.assertIn('append-only',str(ctx.exception))
+
+
 class Routing(unittest.TestCase):
     def test_limits_and_specialist_overflow(self):
         from prototype.operations import routing

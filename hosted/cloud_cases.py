@@ -9,11 +9,13 @@ from threading import Lock, Event, Thread
 from psycopg.types.json import Jsonb
 
 if __package__:
+    from . import workflow
     from prototype.operations import Desk, DDL, Conflict, advance_sla, routing
 else:
+    import workflow
     from operations import Desk, DDL, Conflict, advance_sla, routing
 
-OPS={'lab','simulate','brief','list','import','note','submit','escalate','assign','return','approve'}
+OPS=workflow.ACTIONS|{'lab','simulate','brief','list','import','note','submit','escalate','assign','return','approve'}
 SEED=Path(__file__).with_name('replay_seed.json')
 
 
@@ -78,6 +80,7 @@ class CloudDesk(Desk):
             with self.connection() as db:
                 db.execute('SELECT pg_advisory_xact_lock(7491881)')
                 db.execute(DDL)
+                workflow.setup(db,self.policy,self.clock())
                 db.execute("""CREATE TABLE IF NOT EXISTS rq_lab_events(
                     seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                     run_id text NOT NULL, ref text NOT NULL, action text NOT NULL,
@@ -199,11 +202,16 @@ class CloudDesk(Desk):
             self.synced=True
             self.wake.set()
 
+    def opening_policy(self,db):
+        return workflow.active(db)
+
     def handle(self,name,req,args):
         if self.role(name)=='reader' or req.get('op') not in OPS:
             raise PermissionError()
         self.setup()
         op=req['op']
+        if op in workflow.ACTIONS:
+            return workflow.administer(self,name,req)
         if op in ('simulate','lab'):
             if op=='simulate' and name not in self.analysts:
                 raise PermissionError()

@@ -20,7 +20,7 @@ def stage(dest, lakebase=None, analysts=(), checkers=()):
         raise ValueError('Expected a Lakebase endpoint resource path')
     dest.mkdir(mode=0o700)
     src=ROOT.parent/'prototype'
-    for folder,names in [(ROOT,['app.py','lakebase_store.py','cloud_cases.py','app.yaml','requirements.txt','workspace.js']),(src,FILES)]:
+    for folder,names in [(ROOT,['app.py','lakebase_store.py','cloud_cases.py','workflow.py','app.yaml','requirements.txt','workspace.js']),(src,FILES)]:
         for name in names:
             target=dest/name
             target.parent.mkdir(exist_ok=True)
@@ -34,7 +34,7 @@ def stage(dest, lakebase=None, analysts=(), checkers=()):
                 if checkers:
                     config.write('  - name: RECONIQ_CHECKERS\n    value: "'+','.join(checkers).lower()+'"\n')
     if analysts:
-        shutil.copyfile(src/'operations.js',dest/'operations.js')
+        (dest/'operations.js').write_text((ROOT/'rule_editor.js').read_text()+'\n'+(src/'operations.js').read_text())
         with (dest/'workspace.js').open('a') as script:
             script.write('\nwindow.cloudCases=true\n')
     html=(src/'index.html').read_text().replace('governance.js','workspace.js')

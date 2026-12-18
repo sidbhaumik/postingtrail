@@ -73,7 +73,7 @@ const ops=(()=>{
   const hours=c=>Math.max(0,(Date.now()-Date.parse(c.created))/3600000)
   const owners=[...new Set([...Object.keys(state.workload),...closed.map(c=>c.owner),...active.map(c=>c.owner)])]
   return `<details class=box id=supervisor><summary>Supervisor overview · ${risk.length} due soon · ${active.filter(c=>hours(c)>=24).length} open ≥ 24h</summary>
-   <p>Queue fetched ${local(fetched)} · Refresh to update · Due soon begins at 75% of the SLA. Gap sums absolute posting differences.</p>
+   <p>Queue fetched ${local(fetched)} · Refresh to update · Due soon follows each opening policy. Gap sums absolute posting differences.</p>
    <table><tr><th>Owner</th><th>Active</th><th>Due soon</th><th>Overdue</th><th>Oldest</th><th>Gap</th><th>Closed on time / closed</th></tr>
    ${owners.map(n=>{
     const work=active.filter(c=>c.owner===n),done=closed.filter(c=>c.owner===n)
@@ -175,7 +175,7 @@ const ops=(()=>{
   const visible=sets[filter].filter(c=>c.ref.toUpperCase().includes(term))
   if(offset>=visible.length)offset=0
   view.innerHTML=`<section><div><h1>Case operations</h1><p>${window.cloudCases?'Lakebase':'PostgreSQL'} · ${esc(state.user)} · ${analyst?'Analyst':state.checker?'Checker':'Reader'} · ${scale?'90-day history':'Issuer replay'}</p></div>
-   <div class=row>${window.cloudCases&&!selected?'<button onclick="ops.lab()">Simulation lab</button>':''}<button onclick="ops.toggle()">${scale?"Show replay":"Show history"}</button><button onclick="ops.refresh()">Refresh</button>${window.hosted||state.user==='reader'?'':`<button onclick="sessionStorage.removeItem('rq-ops');location.reload()">Sign out</button>`}</div></section>
+   <div class=row>${window.cloudCases&&!selected?'<button onclick="ops.rules()">Workflow policies</button><button onclick="ops.lab()">Simulation lab</button>':''}<button onclick="ops.toggle()">${scale?"Show replay":"Show history"}</button><button onclick="ops.refresh()">Refresh</button>${window.hosted||state.user==='reader'?'':`<button onclick="sessionStorage.removeItem('rq-ops');location.reload()">Sign out</button>`}</div></section>
    <div class=stats>${metrics.map(([k,n,sub])=>`<div class=box>${k}<b>${n}</b><small>${sub}</small></div>`).join('')}</div>
    ${state.checker&&!selected?supervisor(active,closed,sets['Due soon']):''}
    <div class=box><section><b>Active workload　${Object.entries(state.workload).map(([n,v])=>esc(n)+' · '+v).join('　')}</b>
@@ -212,6 +212,8 @@ const ops=(()=>{
   draw()
   scrollTo(0,0)
  }
- return {lab,report,download,brief,find:q=>{term=q.trim().toUpperCase();offset=0;render()},clear:()=>{term='';offset=0;render()},toggle:()=>{scale=!scale;term='';offset=0;filter='Active';open()},open,act,evidence,jump,refresh:()=>open(ref,selectedRun),choose:r=>selectedRun=r,
+ const editor=window.cloudCases?createRuleEditor(api,local,()=>page===9):null
+ function rules(version){clearTimeout(timer);serial++;return editor(version)}
+ return {rules,lab,report,download,brief,find:q=>{term=q.trim().toUpperCase();offset=0;render()},clear:()=>{term='';offset=0;render()},toggle:()=>{scale=!scale;term='';offset=0;filter='Active';open()},open,act,evidence,jump,refresh:()=>open(ref,selectedRun),choose:r=>selectedRun=r,
   move:n=>{offset+=n;render()},select:i=>{ref=state.cases[i].ref;if(window.cloudCases)open(ref,selectedRun);else render()},filter:s=>{filter=s;offset=0;render()}}
 })()

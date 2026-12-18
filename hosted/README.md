@@ -4,7 +4,7 @@ Reconiq offers cloud case management and read-only access to the issuer replay, 
 
 The app requires a forwarded identity and user token on each data request. Each request builds a separate SDK client. It never substitutes the app service principal for a missing token. Users need permission to use the bound warehouse, read the referenced synthetic data and invoke the relevant model endpoints. The workspace identity screen does not prove that the user can query Gold. SQL and model authorization are enforced when accessed.
 
-The hosted app uses the bundled policy corpus revision and history defaults. A missing or incomplete matching vector index can leave supplementary search unavailable. Knowledge publishing, persistent rule edits and the local audit ledger remain local. Do not reuse the local HTTP entrypoint or provision local bearer keys in Apps.
+The hosted app uses the bundled policy corpus revision and history defaults. A missing or incomplete matching vector index can leave supplementary search unavailable. Knowledge publishing, matching rule edits and the local audit ledger remain local. Do not reuse the local HTTP entrypoint or provision local bearer keys in Apps.
 
 ## Package and test
 
@@ -95,18 +95,18 @@ Run `RQ_TEST_POSTGRES=1 python -m unittest discover -s prototype` with disposabl
 
 ## Workflow automation and SLA management
 
-In Cases, checkers can expand Supervisor overview for per-owner active work, aging, absolute posting gaps and on-time closures in the selected queue. The panel pauses automatic refresh while open. Use Refresh to reload. Due soon filters active cases in the last quarter of their SLA. Both case roles can download the selected event history as JSON. Treat exports as sensitive because they include identities and free-text notes.
+In Cases, checkers can expand Supervisor overview for per-owner active work, aging, absolute posting gaps and on-time closures in the selected queue. The panel pauses automatic refresh while open. Use Refresh to reload. Due soon filters active cases after their configured warning threshold. Both case roles can download the selected event history as JSON. Treat exports as sensitive because they include identities and free-text notes.
 
 New cases use elapsed time from opening, including time in review. P1, P2 and P3 default to 60, 240 and 480 minutes. An absolute cleared versus posted difference of at least $1,000 caps the deadline at 60 minutes. This proxy for exposure does not measure confirmed loss. The shortest applicable limit wins. Specialist routing prefers an analyst with matching exception expertise at minimum active load in that queue. Urgent or high-gap cases tolerate a one-case specialist load difference. Ties follow roster order. With one analyst all assignments remain with that analyst.
 
-To override the demo defaults, append this environment entry under env in the private staged app.yaml before deployment. Use actual roster identifiers for skills. Change revision whenever rules change.
+To seed a new database with custom defaults, append this environment entry under env in the private staged app.yaml before deployment. Use actual roster identifiers for skills. Change revision whenever rules change.
 
 ```yaml
   - name: RECONIQ_WORKFLOW
     value: '{"revision":"pilot-2","minutes":{"1":45,"2":180,"3":480},"exceptions":{"Possible duplicate":30},"thresholdCents":50000,"highMinutes":45,"skills":{"analyst@example.test":["Possible duplicate"]}}'
 ```
 
-The opening event freezes routing, revision, gap in cents, warning time and deadline. Existing records keep their original SLA. Legacy records without a warning time get a visual due-soon indicator only. The app worker records one in-app warning at 75% and escalates overdue cases to the checker queue. If compute sleeps through both thresholds it goes directly to escalation on restart. Manual escalation suppresses automated alerts. No external notifications are sent. System events advance case versions, so refresh stale forms before retrying.
+The opening event freezes routing, revision, gap in cents, warning time and deadline. Existing records keep their original SLA. Legacy records without a warning time get a visual due-soon indicator only. The app worker records one in-app warning at the configured threshold (default 75%) and escalates overdue cases to the checker queue. If compute sleeps through both thresholds it goes directly to escalation on restart. Manual escalation suppresses automated alerts. No external notifications are sent. System events advance case versions, so refresh stale forms before retrying.
 
 AI case brief requests a cited summary through the viewer's model access. Only the selected case's server-side status, classification, totals, references and review instructions enter the prompt. Notes and user identities are excluded. Claims undergo citation and numeric checks. Validate interpretation manually. The brief cannot change a case or authorize remediation.
 
@@ -117,3 +117,13 @@ In the hosted Cases queue, select Simulation lab. An analyst can start a four-mi
 The lab uses the normal routing function, SLA evaluator and app worker. A fixed test policy gives P2 eight minutes. A $245 possible duplicate routes to a simulated specialist with a four-minute exception limit. A $1,300 amount mismatch routes to the least-loaded generalist with a four-minute high-gap limit. No real users are assigned. The append-only rq_lab_events table is separate from rq_case_events and excluded from case and executive totals. Each run has its own ID. Previous runs remain in Lakebase. Download the current JSON before starting another run if you need it in the UI.
 
 The progress bar reflects elapsed server time. The event table shows persisted results. Polling every five seconds during a run does not generate alerts. You can leave the page and come back. To pass, each fixture needs the expected owner, three ordered events, a system warning at 180 seconds and a system escalation at 240 seconds, with no early events and at most five seconds of delay. Keep app compute running for the drill. A restart past the deadline records the breach directly and the UI flags the missed warning. No external messages or financial actions occur.
+
+## Workflow policies
+
+Open **Cases → Workflow policies**. This manages case-opening rules independently of document publication and reconciliation matching. On first startup the app records the current deployment settings as approved version 1 in the append-only rq_rule_events table. Later environment changes do not override approvals. Deploying a pre-administration build would bypass these rules for new cases.
+
+An analyst edits elapsed minutes, warning percentage, absolute posting gap in USD, exception caps and specialist assignments. The shortest limit wins. At least one analyst must stay available. Availability and soft capacity apply to automatic assignment in each queue. If everyone available is full the case is still assigned with a Capacity overflow flag. A checker can still explicitly reassign an open case.
+
+Preview impact replays historical S90 opening snapshots in timestamp and reference order, starting empty without closures. Counts describe changes in deadlines, warning times and routing, not measured productivity or predicted losses. Replay and historical labels are exact and may differ. Lab records are excluded. With no historical imports the preview has no sample. Preview never changes cases.
+
+The analyst submits with a reason. One proposal can be pending. The checker compares it with the active version and approves or rejects with a reason. Approval takes effect immediately for future openings only. Both decisions and case imports acquire the same transaction lock. Stale versions must reload. Use Version history to restore an older approved snapshot as a new proposal with the same review process. The simulation lab continues using its fixed test policy.

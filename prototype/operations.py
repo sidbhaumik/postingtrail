@@ -23,14 +23,19 @@ def routing(group, analysts, workload, policy):
     if type(minutes) is not int or not 1<=minutes<=43200:
         raise ValueError('Invalid SLA minutes')
     skills=policy.get('skills',{})
+    available=[n for n in analysts if n not in policy.get('unavailable',[])]
+    if not available:
+        raise ValueError('No available analyst')
+    loads={n:workload(n) for n in available}
+    eligible=[n for n in available if loads[n]<policy.get('capacity',{}).get(n,float('inf'))]
+    analysts=eligible or available
     experts=[n for n in analysts if result in skills.get(n,[])]
     # A specialist can carry one extra urgent case before overflow.
-    loads={n:workload(n) for n in analysts}
-    cap=min(loads.values())+int(priority==1 or high)
+    cap=min(loads[n] for n in analysts)+int(priority==1 or high)
     pool=[n for n in experts if loads[n]<=cap]
     owner=min(pool or analysts,key=loads.get)
     return dict(owner=owner,slaMinutes=minutes,openingGap=exposure,
-                routing='Specialist' if pool else 'Least loaded',
+                routing='Capacity overflow' if not eligible else 'Specialist' if pool else 'Least loaded',
                 policy=policy.get('revision','default-v1'))
 
 
@@ -96,6 +101,9 @@ class Desk:
                 Event().wait(30)
         Thread(target=tick,daemon=True).start()
 
+    def opening_policy(self,db):
+        return self.policy
+
     def perform(self,user,req,replay=None,*,all_sources=False):
         op=req['op']
         if op not in ('list','tick'):
@@ -133,17 +141,18 @@ class Desk:
             if op=='import':
                 if not replay or replay['scenario']!='warehouse':
                     raise ValueError('Only verified engine source snapshots are supported.')
+                policy=self.opening_policy(db)
                 for g in replay['groups']:
                     ref=g['ref']
                     case=cases.get(ref)
                     if not case:
                         if g['matched']:
                             continue
-                        route=routing(g,self.analysts,workload,self.policy)
+                        route=routing(g,self.analysts,workload,policy)
                         duration=timedelta(minutes=route['slaMinutes'])
                         case=dict(ref=ref,events=[],version=0,**route,status='Open',
                                   priority=g['priority'],created=stamp,escalated=False,
-                                  warnAt=(now+duration*0.75).isoformat(),due=(now+duration).isoformat())
+                                  warnAt=(now+duration*(policy.get('warning',75)/100)).isoformat(),due=(now+duration).isoformat())
                         cases[ref]=case
                     elif user=='system' and case['result']==g['result']:
                         continue
