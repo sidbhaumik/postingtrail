@@ -49,7 +49,7 @@ async function load(){
   view.innerHTML='<h2>Databricks records unavailable</h2><p>Check warehouse and workspace access.</p><button onclick="load()">Retry</button><button onclick="go(13)">Access</button>'
  }
 }
-function go(p,i=selected){if(window.hosted && (p===7 || (p===9&&!window.cloudCases)))p=13;page=p;history.replaceState(null,'',p===7?'#knowledge':p===8?'#engine':p===9?'#cases':p===10?'#executive':p===11?'#platform':p===12?'#history':p===13?'#access':location.pathname);if(!snapshots&&p<7){load();return}selected=i;query='';filter=-1;investigation=null;draw();scrollTo(0,0)}
+function go(p,i=selected){if(window.hosted && (p===7 || (p===9&&!window.cloudCases)))p=13;page=p;history.replaceState(null,'',p===7?'#knowledge':p===8?'#engine':p===9?'#cases':p===10?'#executive':p===11?'#platform':p===12?'#history':p===14?'#quality':p===13?'#access':location.pathname);if(!snapshots&&p<7){load();return}selected=i;query='';filter=-1;investigation=null;draw();scrollTo(0,0)}
 function change(r){run=+r;investigation=null;draw()}
 function table(rows){
  return rows.length?'<table><thead><tr><th>Transaction</th><th>Merchant</th><th>Card</th><th>Cleared</th><th>Result</th><th>Evidence</th></tr></thead><tbody>'+rows.map(x=>`<tr onclick="go(4,${x.i})"><td><a style="color:inherit" href="#view" onclick="event.preventDefault()">TXN-${x.id}</a></td><td>${x.merchant}</td><td>•• ${x.card}</td><td>${money(x.cents)}</td><td>${tag(reasons[x.status],colors[x.status])}</td><td>Inspect　›</td></tr>`).join('')+'</tbody></table>':'<p>No results. Try another search or run.</p>'
@@ -119,6 +119,10 @@ function draw(){
   buttons[7].remove();if(!window.cloudCases)buttons[9].remove()
   buttons[13].lastChild.textContent='Workspace access'
  }
+ if(window.cloudCases){
+  nav.insertAdjacentHTML('beforeend','<button class="'+(page===14?'on':'')+'" onclick="go(14)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2L3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg>AI quality &amp; governance</button>')
+  if(page===14){riskDesk.open();return}
+ }
  if(page===13){governance.open();return}
  if(page===12){archiveDesk.open();return}
  if(page===11){scaleDesk.open();return}
@@ -161,6 +165,7 @@ function draw(){
 document.getElementById('search').onkeydown=e=>{if(page===12&&e.key==='Enter'){archiveDesk.find(e.target.value);return}if(e.key==='Enter'&&!snapshots&&page>=7){query=e.target.value.trim().toLowerCase();page=2;history.replaceState(null,'',location.pathname);load();return}if(snapshots&&e.key==='Enter'){go(2);query=e.target.value.trim().toLowerCase();e.target.value='';draw()}}
 if(window.hosted&&!location.hash)go(13)
 else if(location.protocol==='file:') view.innerHTML='<a href="http://127.0.0.1:8765">Open the connected Reconiq application</a>'
+else if(window.cloudCases&&location.hash==="#quality")go(14)
 else if(location.hash==="#access")go(13)
 else if(location.hash==="#history")go(12)
 else if(location.hash==="#platform")go(11)

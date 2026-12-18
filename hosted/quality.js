@@ -42,7 +42,7 @@ window.aiQuality=(()=>{
    <small>${esc([...new Set(rows.map(r=>r.models.join(' + ')+' · '+r.rubric))].join(' / '))}</small></div>`
  }
  async function open(){
-  view.innerHTML='<section><div><h1>AI governance</h1><p>Workspace activity · Last 30 days · Lakebase</p></div><div class=row><button onclick="aiQuality.open()">Refresh</button><button onclick="go(13)">Workspace access</button></div></section><div id=aiMetrics role=status>Loading response metrics…</div>'
+  view.innerHTML='<section><div><h1>AI governance</h1><p>Workspace activity · Last 30 days · Lakebase</p></div><div class=row><button onclick="go(14)">AI quality</button><button onclick="aiQuality.open()">Refresh</button><button onclick="go(13)">Workspace access</button></div></section><div id=aiMetrics role=status>Loading response metrics…</div>'
   const panel=document.getElementById('aiMetrics')
   try{
    const {rows,judgments=[]}=await post('quality',{})

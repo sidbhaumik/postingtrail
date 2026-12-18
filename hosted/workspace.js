@@ -12,7 +12,7 @@ const governance={
     <p>Queries use your workspace permissions. Warehouse availability and table grants are checked when you open a report.</p>
     <button class=primary onclick="go(12)">Explore 90-day history</button> <button onclick="go(0)">Open issuer replay</button></div>
     <div class=box><h2>Available workflows</h2><p>Inspect clearing and posting evidence, run matching simulations and ask Copilot about synthetic transactions.</p>
-    ${user.operations==='reader'?'<p>Your role does not include case management.</p>':`<p>${user.operations==='checker'?'Assign cases, review evidence and approve or return submissions.':'Investigate assigned cases, record evidence and submit resolutions for independent review.'}</p><button class=primary onclick="go(9)">Open case queue</button> <button onclick="aiQuality.open()">AI governance</button>`}
+    ${user.operations==='reader'?'<p>Your role does not include case management.</p>':`<p>${user.operations==='checker'?'Assign cases, review evidence and approve or return submissions.':'Investigate assigned cases, record evidence and submit resolutions for independent review.'}</p><button class=primary onclick="go(9)">Open case queue</button> <button onclick="go(14)">AI governance</button>`}
     <p>Reconciliation matching rules and document uploads remain read-only here. Case teams manage SLA and assignment policies in Cases.</p></div>`
    if(user.activity){
     const section=document.createElement('div')

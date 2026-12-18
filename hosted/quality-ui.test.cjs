@@ -22,3 +22,10 @@ test('each claim shows the corresponding votes and failure state',()=>{
   assert.match(second,/Check unavailable/)
   assert.doesNotMatch(second,/Judges disagree/)
 })
+
+require('./risk.js')
+test('separate versions, disagreements and unavailable votes',()=>{
+  const rows=['supported','contradicted','disputed','unavailable'].map(status=>({day:'today',model:'a',prompt:'v1',status,count:1}))
+  const [a,b]=window.riskDesk.aggregate([...rows,{...rows[0],prompt:'v2'}])
+  assert.deepEqual([a.total,a.supported,a.split,a.risk,a.missing,b.total],[4,1,1,1,1,1])
+})

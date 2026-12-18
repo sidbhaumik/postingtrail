@@ -5,7 +5,7 @@ import argparse
 import re
 
 ROOT=Path(__file__).resolve().parent
-FILES="""archive.py archive.js grounding.py copilot.py engine.py engine.js engine.sql executive.py executive.js
+FILES="""archive.py archive.js benchmark.py grounding.py copilot.py engine.py engine.js engine.sql executive.py executive.js
 knowledge.py operations.py panel.js policies.js scale.js scale_metrics.py platform_metrics.sql
 snapshot.sql documents/CTL-302.md documents/EVD-301.md documents/REV-303.md""".split()
 
@@ -36,7 +36,7 @@ def stage(dest, lakebase=None, analysts=(), checkers=()):
     if analysts:
         (dest/'operations.js').write_text((ROOT/'rule_editor.js').read_text()+'\n'+(src/'operations.js').read_text())
         with (dest/'workspace.js').open('a') as script:
-            script.write('\nwindow.cloudCases=true\n'+(ROOT/'quality.js').read_text())
+            script.write('\nwindow.cloudCases=true\n'+(ROOT/'quality.js').read_text()+'\n'+(ROOT/'risk.js').read_text())
     html=(src/'index.html').read_text().replace('governance.js','workspace.js')
     for name in ['operations.js','manage.js']:
         if name=='operations.js' and analysts:

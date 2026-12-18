@@ -19,6 +19,7 @@ from archive import Archive
 from copilot import investigate, TRACE
 from grounding import assess
 import quality
+import benchmark
 from engine import Engine
 from executive import report, briefing
 from knowledge import Library, sql
@@ -95,6 +96,9 @@ def read(action,body,token,name=None):
     if action=='quality':
         if not desk or desk.role(name)=='reader':
             raise PermissionError()
+        if 'action' in body:
+            return quality.risk(activity,name,desk.role(name),body,benchmark.BANK,benchmark.VERSION,
+                                lambda answer:assess(transport(token,timeout=20),answer))
         return quality.summary(activity)
     if action=='rating':
         if not desk:

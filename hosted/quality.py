@@ -98,3 +98,72 @@ def summary(store):
     keys='surface model prompt requests generated fallback insufficient errors p95 calls rejected claims policy ratings helpful incorrect citation unclear'.split()
     return dict(rows=[dict(zip(keys,r)) for r in rows],
                 judgments=[dict(rubric=r,models=m,status=s,count=n) for r,m,s,n in verdicts])
+
+
+DDL+="""
+CREATE TABLE IF NOT EXISTS ai_trial(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, created timestamptz DEFAULT now(),
+ actor text NOT NULL, dataset text NOT NULL, example int NOT NULL, snapshot jsonb NOT NULL,
+ result jsonb NOT NULL);
+CREATE TABLE IF NOT EXISTS ai_review(
+ trial bigint REFERENCES ai_trial(id), step text CHECK(step IN ('review','resolve')),
+ actor text NOT NULL, created timestamptz DEFAULT now(), label text NOT NULL, reason text NOT NULL,
+ PRIMARY KEY(trial,step));
+CREATE OR REPLACE TRIGGER ai_trial_guard BEFORE UPDATE OR DELETE OR TRUNCATE
+ON ai_trial FOR EACH STATEMENT EXECUTE FUNCTION prevent_edits();
+CREATE OR REPLACE TRIGGER ai_review_guard BEFORE UPDATE OR DELETE OR TRUNCATE
+ON ai_review FOR EACH STATEMENT EXECUTE FUNCTION prevent_edits();
+"""
+
+
+def risk(store,user,role,body,bank,version,evaluate):
+    action=body.get('action','report')
+    if role not in ('analyst','checker'):
+        raise PermissionError()
+    if action=='run':
+        if role!='analyst':
+            raise PermissionError()
+        key=body['example']
+        if type(key)!=int or not 1<=key<=len(bank):
+            raise ValueError()
+        example=bank[key-1]
+        if body['dataset']!=version:
+            raise ValueError()
+        result=evaluate(dict(evidence={'source':example['evidence']},
+                             claims=[dict(text=example['claim'],sources=['source'])]))
+        with connection(store) as db:
+            trial=db.execute("""INSERT INTO ai_trial(actor,dataset,example,snapshot,result)
+                VALUES (%s,%s,%s,%s,%s) RETURNING id""",
+                (user,version,key,Jsonb(example),Jsonb(result))).fetchone()[0]
+        return dict(id=trial,result=result)
+    if action in ('review','resolve'):
+        reason=body['reason'].strip()
+        label=body['label']
+        if role!='checker':
+            raise PermissionError()
+        if label not in ('supported','unsupported','contradicted') or not 8<=len(reason)<=400:
+            raise ValueError()
+        with connection(store) as db:
+            saved=db.execute("""INSERT INTO ai_review(trial,step,actor,label,reason)
+                SELECT id,%s,%s,%s,%s FROM ai_trial t WHERE id=%s AND actor<>%s
+                AND (%s='review' OR EXISTS(SELECT FROM ai_review r WHERE r.trial=t.id
+                     AND r.step='review' AND r.label=%s))
+                ON CONFLICT DO NOTHING RETURNING trial""",
+                (action,user,label,reason,int(body['id']),user,action,label)).fetchone()
+            if not saved:
+                raise PermissionError()
+        return dict(saved=True)
+    if action!='report':
+        raise ValueError()
+    with connection(store) as db:
+        trials=db.execute("""SELECT id,created::text,actor,dataset,snapshot,result,
+            (SELECT jsonb_object_agg(step,to_jsonb(r)) FROM ai_review r WHERE trial=t.id)
+            FROM ai_trial t ORDER BY id DESC""").fetchall()
+        trends=db.execute("""SELECT (recorded_at AT TIME ZONE 'UTC')::date::text,model,prompt,
+            item->>'status',count(*) FROM ai_response CROSS JOIN LATERAL
+            jsonb_array_elements(checks->'semantic'->'decisions') item
+            WHERE recorded_at>=now()-interval '30 days' GROUP BY 1,2,3,4 ORDER BY 1 DESC,2,3""").fetchall()
+    return dict(dataset=version,bank=bank,role=role,
+        trials=[dict(id=i,time=t,actor=a,dataset=v,example=x,result=y,history=h or {},
+                     canReview=role=='checker' and a!=user) for i,t,a,v,x,y,h in trials],
+        trends=[dict(day=d,model=m,prompt=p,status=s,count=n) for d,m,p,s,n in trends])

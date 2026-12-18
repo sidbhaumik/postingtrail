@@ -174,3 +174,19 @@ The controls contain two examples per substantive class. They check the exact ru
 - Groundedness is the share of evaluated claims supported by both judges. The potential hallucination rate counts only matching unsupported or contradicted votes. Disagreements remain in the denominator of both rates. The rates are omitted when nothing could be evaluated.
 - The live semantic gate requires the existing retrieval and citation thresholds and six fully supported answers. Missing answers, disagreements and unavailable checks fail the gate. Review those categories separately before concluding that quality declined.
 - The judges measure support in selected evidence. They can share biases, miss errors or agree on incorrect source material. They do not assess completeness or policy applicability beyond the evidence provided.
+
+### AI Quality & Governance
+
+Open #quality with an analyst or checker identity. The Overview compares observed model and prompt versions by UTC day over the last 30 days. Rates exclude unavailable votes and include disagreements in the denominator. Treat differences as descriptive because traffic varies. Response performance links to feedback and latency.
+
+In Benchmark an analyst selects a synthetic claim and runs two judges. The versioned bank contains 36 evidence scenarios with three candidate claims each across authorization, clearing, posting, fraud, disputes and controls. The candidate label stays out of the judge prompt. These are internally authored test expectations awaiting independent validation. The bank measures judge classification, not Copilot generation quality.
+
+In Review queue a separate checker can record a verdict and rationale. A mismatch with the expected label or a checker correction opens a finding. Record remediation evidence to resolve it. Resolution is a human attestation. Rerun the claim separately to verify a fix. Reviews never overwrite original votes, dataset labels or MLflow scores. Keep notes free of customer data. Audit JSON contains workspace identities, notes, synthetic examples and daily aggregates. Handle it as internal data. Trial history currently loads in full.
+
+With the project Python environment activated, run a small hosted sample with
+`python prototype/risk_gate.py --profile "$PROFILE" --limit 3`.
+This adds real synthetic trials to the review queue and logs their IDs, rubric, dataset version and scores to the caller's Reconiq AI quality experiment. UI-only trials persist in Lakebase. A sample can exit successfully but has gate_passed=0.
+
+Before promoting a hosted AI candidate run
+`sh prototype/release_check.sh "$PROFILE"`.
+This first requires the existing live retrieval and generation gate, then runs all 108 labeled claims (216 judge calls, at least 35 minutes with default spacing). The new benchmark gate requires every vote pair to agree with its expected label. Missing or disputed judgments block promotion. The command tests the currently hosted build, so verify which version is deployed first. This is an operator-invoked check. GitHub CI runs offline tests without Databricks credentials.
