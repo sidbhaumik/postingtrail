@@ -1,0 +1,1199 @@
+{
+  "dataset": "299f174f12ef3558",
+  "models": [
+    "databricks-qwen3-next-80b-a3b-instruct",
+    "databricks-meta-llama-3-3-70b-instruct"
+  ],
+  "baseline": "94397bac85b6",
+  "candidate": "6bfab0e7b552",
+  "pairs": [
+    {
+      "id": 1,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 2,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 3,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 4,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 5,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 6,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 7,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 8,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 9,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 10,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 11,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 12,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 13,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 14,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 15,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 16,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 17,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 18,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 19,
+      "before": [
+        "supported",
+        "contradicted"
+      ],
+      "after": [
+        "supported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 20,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 21,
+      "before": [
+        "contradicted",
+        "supported"
+      ],
+      "after": [
+        "contradicted",
+        "supported"
+      ]
+    },
+    {
+      "id": 22,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 23,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 24,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 25,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 26,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 27,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 28,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 29,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 30,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 31,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 32,
+      "before": [
+        "unsupported",
+        "contradicted"
+      ],
+      "after": [
+        "unsupported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 33,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 34,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 35,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 36,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 37,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 38,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 39,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "unsupported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 40,
+      "before": [
+        "supported",
+        "contradicted"
+      ],
+      "after": [
+        "supported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 41,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 42,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 43,
+      "before": [
+        "supported",
+        "contradicted"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 44,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 45,
+      "before": [
+        "supported",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 46,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 47,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 48,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 49,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 50,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 51,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 52,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 53,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "unsupported",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 54,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 55,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 56,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 57,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 58,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 59,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 60,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 61,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 62,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 63,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 64,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 65,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 66,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 67,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 68,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 69,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 70,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 71,
+      "before": [
+        "unsupported",
+        "supported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 72,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 73,
+      "before": [
+        "unsupported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 74,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 75,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 76,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 77,
+      "before": [
+        "contradicted",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 78,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 79,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 80,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 81,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 82,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 83,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 84,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 85,
+      "before": [
+        "supported",
+        "unsupported"
+      ],
+      "after": [
+        "supported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 86,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 87,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 88,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 89,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 90,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 91,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 92,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 93,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 94,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 95,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 96,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "supported"
+      ]
+    },
+    {
+      "id": 97,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 98,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 99,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 100,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 101,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 102,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 103,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 104,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 105,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    },
+    {
+      "id": 106,
+      "before": [
+        "supported",
+        "supported"
+      ],
+      "after": [
+        "supported",
+        "supported"
+      ]
+    },
+    {
+      "id": 107,
+      "before": [
+        "unsupported",
+        "unsupported"
+      ],
+      "after": [
+        "unsupported",
+        "unsupported"
+      ]
+    },
+    {
+      "id": 108,
+      "before": [
+        "contradicted",
+        "contradicted"
+      ],
+      "after": [
+        "contradicted",
+        "contradicted"
+      ]
+    }
+  ]
+}

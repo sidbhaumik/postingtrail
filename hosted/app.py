@@ -20,6 +20,7 @@ from copilot import investigate, TRACE
 from grounding import assess
 import quality
 import benchmark
+import calibration
 from engine import Engine
 from executive import report, briefing
 from knowledge import Library, sql
@@ -96,6 +97,19 @@ def read(action,body,token,name=None):
     if action=='quality':
         if not desk or desk.role(name)=='reader':
             raise PermissionError()
+        if body.get('action')=='retest':
+            version=body['rubric']
+            if version not in calibration.PROMPTS:
+                raise ValueError()
+            return quality.retest(activity,name,desk.role(name),body,benchmark.BANK,
+                benchmark.VERSION,version,
+                lambda answer:assess(transport(token,timeout=20),answer,rubric=calibration.PROMPTS[version]))
+        if body.get('action')=='report':
+            risk_report=quality.risk(activity,name,desk.role(name),body,benchmark.BANK,benchmark.VERSION,None)
+            studies=calibration.snapshots()
+            for study in studies:
+                study['retests']=quality.repeats(activity,benchmark.VERSION,study['candidate'],study['models'])
+            return dict(risk_report,calibration=studies)
         if 'action' in body:
             return quality.risk(activity,name,desk.role(name),body,benchmark.BANK,benchmark.VERSION,
                                 lambda answer:assess(transport(token,timeout=20),answer))

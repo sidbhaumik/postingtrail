@@ -190,3 +190,22 @@ This adds real synthetic trials to the review queue and logs their IDs, rubric, 
 Before promoting a hosted AI candidate run
 `sh prototype/release_check.sh "$PROFILE"`.
 This first requires the existing live retrieval and generation gate, then runs all 108 labeled claims (216 judge calls, at least 35 minutes with default spacing). The new benchmark gate requires every vote pair to agree with its expected label. Missing or disputed judgments block promotion. The command tests the currently hosted build, so verify which version is deployed first. This is an operator-invoked check. GitHub CI runs offline tests without Databricks credentials.
+
+### Judge calibration
+
+Open AI Quality & Governance → Calibration. Choose Rewritten rubric or Focused revision. The baseline is the original 108-claim synthetic run, with the same two judge models in the same order. Each comparison uses a frozen replay of claims and cited evidence. The generator, operational rubric, review history and release thresholds stay unchanged.
+
+- Improved means only the candidate matches the reference. Regressed means only the baseline matches.
+- Unresolved means neither matches, even if the error changed. Stable means both match.
+- Consensus accuracy counts all 108 claims. A disputed or unavailable pair fails its example. False support counts unanimous support for a reference labeled unsupported or contradicted.
+- Analysts can retest individual claims. Each click sends two model requests via the signed-in user and appends a separate Lakebase record. The audit export includes the latest 100 retests per configuration. Repeats can reveal instability. They never replace the benchmark or resolve an issue.
+- The release indicator covers the judge benchmark only. Any failed example blocks it. No automatic promotion occurs. Check the separate hosted generation gate and use independent, expert-labeled examples before changing production. This replay uses known examples for prompt development and does not estimate performance on unseen cases. Results can vary across calls or model endpoint revisions.
+
+To reproduce a comparison from the repository root, use an activated Python environment with the workspace SDK. Set PROFILE to the analyst profile, AUDIT to the private JSON export containing every baseline trial, BASELINE to its complete MLflow run ID and REPLAY to a fresh private JSONL path.
+
+```sh
+python prototype/calibration.py --profile "$PROFILE" --output "$REPLAY" --focused
+python prototype/compare_judges.py --profile "$PROFILE" --audit "$AUDIT" --baseline "$BASELINE" --replay "$REPLAY" --output prototype/focused.json
+```
+
+For the rewritten rubric omit --focused and specify prototype/calibration.json as the comparison output. Each full replay makes 216 model calls. The comparison verifies the baseline trial IDs, examples, rubric, model order, per-claim MLflow match metrics and vote consistency. It logs the comparison to the caller's Reconiq AI quality experiment. A blocked candidate writes the report and exits nonzero. A validation error prevents publication. Review the generated vote-only files, run tests and stage a new release to update the hosted comparisons. Keep the audit export and raw replay outside Git.

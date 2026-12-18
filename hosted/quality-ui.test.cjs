@@ -29,3 +29,14 @@ test('separate versions, disagreements and unavailable votes',()=>{
   const [a,b]=window.riskDesk.aggregate([...rows,{...rows[0],prompt:'v2'}])
   assert.deepEqual([a.total,a.supported,a.split,a.risk,a.missing,b.total],[4,1,1,1,1,1])
 })
+
+test('calibration blocks disagreements and restricts retest controls',()=>{
+  const study={models:['A','B'],retests:[],rows:[{id:1,change:'regressed',
+    before:{votes:['supported','supported'],status:'supported'},
+    after:{votes:['supported','unsupported'],status:'disputed'}}]}
+  const render=role=>window.riskDesk.calibrationPanel(study,[{id:1,target:'supported',claim:'<claim>'}],role)
+  assert.match(render('analyst'),/Release blocked/)
+  assert.match(render('analyst'),/Retest candidate/)
+  assert.match(render('analyst'),/&lt;claim>/)
+  assert.doesNotMatch(render('checker'),/Retest candidate/)
+})

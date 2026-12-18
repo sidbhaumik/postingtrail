@@ -167,3 +167,38 @@ def risk(store,user,role,body,bank,version,evaluate):
         trials=[dict(id=i,time=t,actor=a,dataset=v,example=x,result=y,history=h or {},
                      canReview=role=='checker' and a!=user) for i,t,a,v,x,y,h in trials],
         trends=[dict(day=d,model=m,prompt=p,status=s,count=n) for d,m,p,s,n in trends])
+
+
+DDL+="""
+CREATE TABLE IF NOT EXISTS ai_retest(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, created timestamptz NOT NULL DEFAULT now(),
+ actor text NOT NULL, dataset text NOT NULL, example int NOT NULL, result jsonb NOT NULL);
+CREATE OR REPLACE TRIGGER ai_retest_guard BEFORE UPDATE OR DELETE OR TRUNCATE
+ON ai_retest FOR EACH STATEMENT EXECUTE FUNCTION prevent_edits();
+"""
+
+
+def retest(store,user,role,body,bank,version,rubric,evaluate):
+    if role!='analyst':
+        raise PermissionError()
+    key=body['example']
+    if (type(key)!=int or not 1<=key<=len(bank) or body['dataset']!=version
+            or body['rubric']!=rubric):
+        raise ValueError()
+    x=bank[key-1]
+    result=evaluate(dict(evidence={'source':x['evidence']},
+                         claims=[dict(text=x['claim'],sources=['source'])]))
+    if result['rubric']!=rubric:
+        raise ValueError()
+    with connection(store) as db:
+        rid=db.execute("""INSERT INTO ai_retest(actor,dataset,example,result)
+            VALUES (%s,%s,%s,%s) RETURNING id""",(user,version,key,Jsonb(result))).fetchone()[0]
+    return dict(id=rid,result=result)
+
+
+def repeats(store,version,rubric,models):
+    with connection(store) as db:
+        rows=db.execute("""SELECT id,created::text,example,result FROM ai_retest
+              WHERE dataset=%s AND result->>'rubric'=%s AND result->'models'=%s
+              ORDER BY id DESC LIMIT 100""",(version,rubric,Jsonb(models))).fetchall()
+    return [dict(id=i,time=t,example=k,result=r) for i,t,k,r in rows]

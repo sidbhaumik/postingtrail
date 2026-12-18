@@ -51,3 +51,17 @@ with patch.object(app,'activity') as audit,patch.object(app,'read') as read:
     assert app.dispatch('reader','archive',request,'fixture').status_code==503
     read.assert_not_called()
 print('Hosted activity identity and failure handling passed')
+
+with patch.object(app,'desk') as desk,patch.object(app.quality,'risk',return_value={'role':'analyst'}), \
+     patch.object(app.quality,'repeats',return_value=[]):
+    desk.role.return_value='analyst'
+    result=app.read('quality',{'action':'report'},'fixture','analyst')
+    assert len(result['calibration'])==2
+    assert all(len(s['rows'])==108 and s['retests']==[] for s in result['calibration'])
+    assert result['calibration'][0]['candidate']!=result['calibration'][1]['candidate']
+print('Hosted calibration report passed')
+
+with patch.object(app,'transport'),patch.object(app,'snapshot',return_value={}), \
+     patch.object(app,'report',return_value={'verified':True}),patch.dict(os.environ,{'DATABRICKS_WAREHOUSE_ID':'fixture'}):
+    assert app.read('executive',{'run':1},'fixture','analyst')=={'verified':True}
+print('Executive handler passed')

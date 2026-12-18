@@ -32,3 +32,4 @@ jobs:
       - run: node --check hosted/rule_editor.js && node --check hosted/workspace.js && node --check hosted/smoke.cjs
       - run: python hosted/stage.py "$RUNNER_TEMP/reconiq" && python -m compileall -q "$RUNNER_TEMP/reconiq"
       - run: python hosted/stage.py --lakebase projects/test/branches/production/endpoints/primary --analyst analyst@example.test --checker checker@example.test "$RUNNER_TEMP/reconiq-ops" && python -m compileall -q "$RUNNER_TEMP/reconiq-ops"
+      - run: python -m pip install -r hosted/requirements.txt && python hosted/verify.py "$RUNNER_TEMP/reconiq-ops"

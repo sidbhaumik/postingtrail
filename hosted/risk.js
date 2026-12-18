@@ -26,10 +26,10 @@ window.riskDesk=(()=>{
  async function open(body){
   if(busy){view.innerHTML="<p>Evaluation in progress…</p>";return}
   busy=true
-  view.innerHTML='<div class=box role=status>'+ (body?.action==='run'?'Checking the claim with two judges…':'Loading governance records…')+'</div>'
+  view.innerHTML='<div class=box role=status>'+ (['run','retest'].includes(body?.action)?'Checking the claim with two judges…':'Loading governance records…')+'</div>'
   const active=view.firstChild
   try{
-   if(body){await request(body);tab='Review queue'}
+   if(body){await request(body);tab=body.action==='retest'?'Calibration':'Review queue'}
    report=await request({action:'report'})
    if(active.isConnected)show(tab)
   }catch(e){if(active.isConnected)active.innerHTML=esc(e.message)+' <button onclick="go(14)">Refresh</button>'}
@@ -72,9 +72,42 @@ window.riskDesk=(()=>{
     <button class=primary>${review?'Resolve finding':'Record verdict'}</button></form>`:''}</details>`
   }).join('')||'<div class=box>No evaluations yet. Run a claim in Benchmark to start a review.</div>'
  }
+ let filter='exceptions',focusId=null,candidate=1
+ function calibrationPanel(study,bank,role){
+  const {rows,models,retests}=study
+  const target=r=>bank[r.id-1].target
+  const count=(fn,items=rows)=>items.filter(fn).length
+  const correct=(side,items=rows)=>count(r=>r[side].status===target(r),items)
+  const score=(side,items=rows)=>percent(correct(side,items),items.length)
+  const gate=correct('after')===bank.length&&rows.length===bank.length
+  const measures=[
+   ['Consensus accuracy',side=>score(side)],
+   ['False support',side=>count(r=>r[side].status==='supported'&&target(r)!=='supported')],
+   ['Disagreements',side=>count(r=>r[side].status==='disputed')],
+   ['Unavailable',side=>count(r=>r[side].status==='unavailable')],
+   ...models.map((m,i)=>[m,side=>percent(count(r=>r[side].votes[i]===target(r)),rows.length)])]
+  const changes=['improved','regressed','unresolved','stable']
+  const shown=rows.filter(r=>filter==='all'||(filter==='exceptions'?r.change!=='stable':r.change===filter))
+  const votes=d=>esc(d.status)+' · '+d.votes.map(esc).join(' / ')
+  return `<div class=box><section><h2>Judge calibration</h2>${tag(gate?'Benchmark passed':'Release blocked',gate?'good':'bad')}</section>
+   <div class=row>${['Rewritten rubric','Focused revision'].map((name,i)=>`<button class="${candidate===i?'primary':''}" onclick="riskDesk.compare(${i})">${name}</button>`).join('')}</div>
+   <p>Frozen replay · ${rows.length} claims · ${esc(study.dataset)} · Every pair must match its reference label. The baseline remains active.</p>
+   <div class=stats>${changes.map(c=>`<div class=box>${esc(c)}<b>${count(r=>r.change===c)}</b></div>`).join('')}</div>
+   <div style="overflow:auto"><table><tr><th>Measure</th><th>Baseline · ${esc(study.baseline)}</th><th>Candidate · ${esc(study.candidate)}</th></tr>
+   ${measures.map(([name,f])=>`<tr><td>${esc(name)}</td><td>${f('before')}</td><td>${f('after')}</td></tr>`).join('')}</table></div>
+   <details><summary>Compare judge instructions</summary><div class=grid>${[study.original,study.prompt].map(p=>`<p style="white-space:pre-wrap">${esc(p)}</p>`).join('')}</div></details>
+   <small>Calibration uses known synthetic cases. Validate on independent examples before promotion.</small></div>
+   <div class=box><h2>Claim comparison</h2><div class=row>${['exceptions',...changes,'all'].map(k=>`<button class="${filter===k?'primary':''}" onclick="riskDesk.filterBy('${k}')">${k}</button>`).join('')}</div>
+   <p>Votes appear in model order. Retests use two calls and stay separate from the frozen scores and case reviews.</p>
+   ${shown.map(r=>`<details class=line ${focusId===r.id?'open':''}><summary>#${r.id} · ${esc(bank[r.id-1].area)} · ${tag(r.change,r.change==='improved'?'good':r.change==='stable'?'':'warn')} · ${esc(r.before.status)} → ${esc(r.after.status)}</summary>
+    ${evidence(bank[r.id-1])}<p>Baseline · ${votes(r.before)}<br>Candidate · ${votes(r.after)}</p>
+    ${role==='analyst'?`<button onclick="riskDesk.retest(${r.id})">Retest candidate</button>`:''}
+    ${retests.filter(t=>t.example===r.id).map(t=>`<p>Retest #${t.id} · ${esc(t.time)} · ${votes(t.result.decisions[0])}</p>`).join('')}</details>`).join('')||'<p>No claims in this group.</p>'}
+   <small>Showing matching retests from the latest 100 for this configuration.</small></div>`
+ }
  function show(next){
   tab=next
-  const tabs={'Overview':overview,'Benchmark':benchmark,'Review queue':queue}
+  const tabs={'Overview':overview,'Benchmark':benchmark,Calibration:()=>calibrationPanel(report.calibration[candidate],report.bank,report.role),'Review queue':queue}
   view.innerHTML=`<section><div><h1>AI Quality & Governance</h1><p>Model risk management · ${esc(report.role)}</p></div>
   <div class=row><button onclick="riskDesk.download()">Export audit JSON</button><button onclick="go(14)">Refresh</button></div></section>
   <div class=row style="margin-bottom:18px">${Object.keys(tabs).map(k=>`<button class="${k===tab?'primary':''}" onclick="riskDesk.show('${k}')">${k}</button>`).join('')}</div><div id=riskContent>${tabs[tab]()}</div>`
@@ -84,7 +117,11 @@ window.riskDesk=(()=>{
   a.href=URL.createObjectURL(new Blob([JSON.stringify({exported:new Date(),...report},null,2)],{type:'application/json'}))
   a.download='reconiq-model-risk.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
- return {open,show,aggregate,download,choose(i){selected=i;show(tab)},
+ return {open,show,aggregate,download,calibrationPanel,
+  compare(i){candidate=i;focusId=null;filter='exceptions';show('Calibration')},
+  filterBy(k){focusId=null;filter=k;show('Calibration')},
+  retest(i){focusId=i;open({action:'retest',dataset:report.dataset,rubric:report.calibration[candidate].candidate,example:i})},
+  choose(i){selected=i;show(tab)},
   run(){open({action:'run',dataset:report.dataset,example:selected})},
   save(e,id,action){e.preventDefault();open({action,id,...Object.fromEntries(new FormData(e.target))})}}
 })()

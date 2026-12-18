@@ -19,9 +19,9 @@ recommendation follows from the cited records or policy. Equivalent paraphrases 
 VERSION=hashlib.sha256(RUBRIC.encode()).hexdigest()[:12]
 
 
-def vote(call,model,claim,sources):
+def vote(call,model,claim,sources,rubric=RUBRIC):
     payload=dict(temperature=0,max_tokens=80,messages=[
-        dict(role='system',content=RUBRIC),
+        dict(role='system',content=rubric),
         dict(role='user',content=json.dumps(dict(claim=claim,sources=sources)))])
     try:
         result=call('/serving-endpoints/'+model+'/invocations',payload)
@@ -34,7 +34,7 @@ def vote(call,model,claim,sources):
     return 'unavailable'
 
 
-def assess(call,answer):
+def assess(call,answer,*,rubric=RUBRIC):
     decisions=[]
     facts=answer.get('evidence',{})
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -43,11 +43,11 @@ def assess(call,answer):
             if not keys or any(k not in facts for k in keys):
                 raise ValueError('Invalid source reference')
             cited={k:facts[k] for k in keys}
-            votes=list(pool.map(lambda model:vote(call,model,claim['text'],cited),MODELS))
+            votes=list(pool.map(lambda model:vote(call,model,claim['text'],cited,rubric),MODELS))
             status=('unavailable' if 'unavailable' in votes else
                     votes[0] if len(set(votes))==1 else 'disputed')
             decisions.append(dict(status=status,votes=votes))
-    return dict(models=list(MODELS),rubric=VERSION,decisions=decisions)
+    return dict(models=list(MODELS),rubric=hashlib.sha256(rubric.encode()).hexdigest()[:12],decisions=decisions)
 
 
 CONTROLS=[
