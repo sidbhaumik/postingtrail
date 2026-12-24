@@ -29,7 +29,7 @@ def connection(store):
 
 def surface(action,body):
     if action=='investigate':
-        return 'Investigation'
+        return 'Investigation agent' if body.get('agent') is True else 'Investigation'
     if action=='archive' and body.get('op')=='ask':
         return 'History'
     if action=='cases' and body.get('op')=='brief':

@@ -19,6 +19,7 @@ from archive import Archive
 from copilot import investigate, TRACE
 from grounding import assess
 import quality
+import agent
 import benchmark
 import calibration
 from engine import Engine
@@ -27,7 +28,7 @@ from knowledge import Library, sql
 from scale_metrics import metrics
 
 ROOT=Path(__file__).parent
-ASSETS={'index.html','engine.js','fraud.js','panel.js','archive.js','executive.js','scale.js','workspace.js'}
+ASSETS={'index.html','agent.js','engine.js','fraud.js','panel.js','archive.js','executive.js','scale.js','workspace.js'}
 READS={'archive','scale','engine','executive','investigate','search'}
 activity=Activity() if os.getenv('RECONIQ_ACTIVITY')=='enabled' else None
 
@@ -152,6 +153,12 @@ def read(action,body,token,name=None):
     if not 0<len(q)<=600:
         raise ValueError()
     row,=[r for r in data['rows'] if r['purchase_ref']==body['ref'] and r['run_id']==run]
+    if action=='investigate' and body.get('agent') is True:
+        if not desk or desk.role(name)=='reader':
+            raise PermissionError()
+        return agent.investigate(row,data['rows'],args.profile,transport(token,timeout=20),
+                                 lambda:Engine(args).execute(dict(run=run)),library,q,
+                                 body.get('simulate') is True)
     try:
         index=library()
         scope=None if action=='search' else {row['policy_id'],'CTL-302','EVD-301','REV-303'}
