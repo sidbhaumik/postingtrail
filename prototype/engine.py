@@ -8,6 +8,7 @@ from threading import Lock
 import time
 
 from knowledge import sql
+from settlement import scenarios
 
 DEFAULTS = dict(split=True,combined=True,reversals=True,max_parts=4,
                 grace_minutes=0,urgent_cents=20000,sla_minutes=120)
@@ -177,7 +178,8 @@ class Engine:
                     data[source].append(json.loads(body))
                 self.data,self.loaded=data,time.time()
             data,loaded=self.data,self.loaded
-        return dict(reconcile(data,run,cfg),scenario='warehouse',loaded=loaded)
+        result=reconcile(data,run,cfg)
+        return dict(result,scenario='warehouse',loaded=loaded,settlement=scenarios(result))
 
 
 def examples():

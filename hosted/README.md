@@ -209,3 +209,11 @@ python prototype/compare_judges.py --profile "$PROFILE" --audit "$AUDIT" --basel
 ```
 
 For the rewritten rubric omit --focused and specify prototype/calibration.json as the comparison output. Each full replay makes 216 model calls. The comparison verifies the baseline trial IDs, examples, rubric, model order, per-claim MLflow match metrics and vote consistency. It logs the comparison to the caller's Reconiq AI quality experiment. A blocked candidate writes the report and exits nonzero. A validation error prevents publication. Review the generated vote-only files, run tests and stage a new release to update the hosted comparisons. Keep the audit export and raw replay outside Git.
+
+### Settlement intelligence demo
+
+Open Engine 2.0 → Run 03 → Settlement intelligence. The existing SQL replay supplies clearing, posting, cutoff and manifest data. Both scenarios use fixed USD test statements and journal entries for the synthetic P17/P18 batches. They are illustrative and read-only. A separate simulated duplicate reference is flagged for investigation without automatically adjusting settlement. No bank files are uploaded or accounting entries written.
+
+The balanced scenario isolates posting differences from settlement. Select Fee and ledger breaks for linked credits and an adjustment, a $5 statement variance and $2 debit excess in P18. Inspect posting groups opens the same batch in the existing queue. Use Run 01 to see the source block, Run 02 for the delayed posting and Run 03 for recovery.
+
+Amounts are integer cents. The example issuer earns 150 basis points on adjusted batch principal rounded half up and pays 20 cents per clearing. Settlement age uses the replay clock and a simulated 15:00 UTC deadline. Posting exposure sums absolute differences for actionable groups, excluding pending and blocked groups. Zero-net duplicate risks can still require review. Control variances overlap and must not be summed as realized losses. The sampled scenarios are tied to the original synthetic source IDs. Independent network/GL ingestion and actual fee contracts remain outside this demo.
