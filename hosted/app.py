@@ -27,7 +27,7 @@ from knowledge import Library, sql
 from scale_metrics import metrics
 
 ROOT=Path(__file__).parent
-ASSETS={'index.html','engine.js','panel.js','archive.js','executive.js','scale.js','workspace.js'}
+ASSETS={'index.html','engine.js','fraud.js','panel.js','archive.js','executive.js','scale.js','workspace.js'}
 READS={'archive','scale','engine','executive','investigate','search'}
 activity=Activity() if os.getenv('RECONIQ_ACTIVITY')=='enabled' else None
 

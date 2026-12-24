@@ -272,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
                 print(type(exc).__name__,flush=True)
                 return self.send_error(503)
             mime = 'application/json'
-        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/operations.js','/executive.js','/scale.js','/archive.js','/governance.js'):
+        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/fraud.js','/operations.js','/executive.js','/scale.js','/archive.js','/governance.js'):
             name = self.path[1:] or 'index.html'
             data = (ROOT/name).read_bytes()
             mime = 'text/javascript' if name.endswith('.js') else 'text/html'

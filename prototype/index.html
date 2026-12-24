@@ -4,7 +4,7 @@
 .metric{text-align:left}.metric:hover,.reason:hover,.runline:hover,.runline[aria-pressed=true]{background:#e6f5f1}.runline,.reason{width:100%;border:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px}.runline .bar{flex:1;margin:0}.runline b{min-width:70px}.runline small{width:50px}
 </style>
 <aside id="nav"></aside><main><header><b>Meridian Bank　 <span class=tag>Sandbox</span></b><input id="search" type=search placeholder="Search ID, merchant or card ending ↵" aria-label="Search transactions"><span>Synthetic issuer demo</span></header><article id="view"></article></main>
-<script src="governance.js"></script><script src="archive.js"></script><script src="scale.js"></script><script src="executive.js"></script><script src="operations.js"></script><script src="engine.js"></script><script src="manage.js"></script><script src="panel.js"></script><script>
+<script src="governance.js"></script><script src="archive.js"></script><script src="scale.js"></script><script src="executive.js"></script><script src="operations.js"></script><script src="fraud.js"></script><script src="engine.js"></script><script src="manage.js"></script><script src="panel.js"></script><script>
 const pages=['Overview','Reconciliation','Transactions','Exceptions','Transaction 360°','Copilot','Data health','Knowledge','Engine 2.0','Cases','Executive','Data platform','90-day history','Access & audit']
 const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 7h18l-4-4M21 17H3l4 4','M3 4h18v16H3zM3 10h18M9 10v10','M12 3L2 21h20zM12 9v5m0 2v2','M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16m6-2 6 6','M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z','M1 12h6l3-9 4 18 3-9h6']
 paths.push("M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v15")
@@ -43,13 +43,14 @@ async function load(){
   }))
   times=snapshots.map(a=>esc(a[0].local_time))
   stamp=timestamp;loaded=new Date(timestamp*1000).toLocaleTimeString()
+  if(page===15)fraudDesk.initialize(records(run))
   draw()
  }catch(error){
   console.error(error)
   view.innerHTML='<h2>Databricks records unavailable</h2><p>Check warehouse and workspace access.</p><button onclick="load()">Retry</button><button onclick="go(13)">Access</button>'
  }
 }
-function go(p,i=selected){if(window.hosted && (p===7 || (p===9&&!window.cloudCases)))p=13;page=p;history.replaceState(null,'',p===7?'#knowledge':p===8?'#engine':p===9?'#cases':p===10?'#executive':p===11?'#platform':p===12?'#history':p===14?'#quality':p===13?'#access':location.pathname);if(!snapshots&&p<7){load();return}selected=i;query='';filter=-1;investigation=null;draw();scrollTo(0,0)}
+function go(p,i=selected){if(window.hosted && (p===7 || (p===9&&!window.cloudCases)))p=13;page=p;history.replaceState(null,'',p===7?'#knowledge':p===8?'#engine':p===9?'#cases':p===10?'#executive':p===11?'#platform':p===12?'#history':p===15?'#fraud':p===14?'#quality':p===13?'#access':location.pathname);if(!snapshots&&(p<7||p===15)){load();return}selected=i;query='';filter=-1;investigation=null;draw();scrollTo(0,0)}
 function change(r){run=+r;investigation=null;draw()}
 function table(rows){
  return rows.length?'<table><thead><tr><th>Transaction</th><th>Merchant</th><th>Card</th><th>Cleared</th><th>Result</th><th>Evidence</th></tr></thead><tbody>'+rows.map(x=>`<tr onclick="go(4,${x.i})"><td><a style="color:inherit" href="#view" onclick="event.preventDefault()">TXN-${x.id}</a></td><td>${x.merchant}</td><td>•• ${x.card}</td><td>${money(x.cents)}</td><td>${tag(reasons[x.status],colors[x.status])}</td><td>Inspect　›</td></tr>`).join('')+'</tbody></table>':'<p>No results. Try another search or run.</p>'
@@ -119,10 +120,12 @@ function draw(){
   buttons[7].remove();if(!window.cloudCases)buttons[9].remove()
   buttons[13].lastChild.textContent='Workspace access'
  }
+ nav.querySelector('[onclick="go(5)"]').insertAdjacentHTML('afterend','<button class="'+(page===15?'on':'')+'" onclick="snapshots?fraudDesk.example():go(15)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M10 8l-4 7m8-7 4 7M8 18h8"/></svg>Fraud intelligence</button>')
  if(window.cloudCases){
   nav.insertAdjacentHTML('beforeend','<button class="'+(page===14?'on':'')+'" onclick="go(14)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2L3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg>AI quality &amp; governance</button>')
   if(page===14){riskDesk.open();return}
  }
+ if(page===15){fraudDesk.render(records(run),selected);return}
  if(page===13){governance.open();return}
  if(page===12){archiveDesk.open();return}
  if(page===11){scaleDesk.open();return}
@@ -150,7 +153,7 @@ function draw(){
  if(page===4||page===5){
  const posted=x.posts.map(money).join(' and ')||'No record found'
  const evidence=[['Authorization',x.authorization_id+' · '+new Date(x.event_at).toLocaleString()],['Merchant','M-'+x.merchant_id+' · '+x.merchant_name],['Clearing',x.clearing_id+' · '+money(x.cents)],['Cardholder posting',posted+' · '+x.batch_id+' '+x.evidence.join(', ')],['Delivery control',x.verified?'Received · count and amount verified':'Unverified · '+x.batch_id]].map(([k,v])=>[k,esc(v)])
- html+=`<div class=box><section><div><small>TXN-${x.id} · Card •• ${x.card}</small><h1>${money(x.cents)}</h1>${x.merchant}</div>${tag(reasons[s],colors[s])}<button onclick="go(${page===4?5:4})">${page===4?'Open copilot':'Transaction 360°'} →</button></section></div>
+ html+=`<div class=box><section><div><small>TXN-${x.id} · Card •• ${x.card}</small><h1>${money(x.cents)}</h1>${x.merchant}</div>${tag(reasons[s],colors[s])}<button onclick="fraudDesk.start(selected)">Fraud intelligence</button><button onclick="go(${page===4?5:4})">${page===4?'Open copilot':'Transaction 360°'} →</button></section></div>
  ${policyPanel(x)}
  <div class=grid><div class=box><h2>Source evidence · Run 0${run+1}</h2>${evidence.map(([k,v],i)=>`<div class=line><b>[${i+1}] ${k}</b><p>${v}</p></div>`).join('')}<details><summary>Inspect matching logic</summary>Rule v1 · Same issuer, account token, purchase reference and currency. A single posting must agree in cents. Authorization is supporting context. Snapshot taken at ${times[run]} CT.</details></div>
  ${copilotPanel(x)}</div>
@@ -166,6 +169,7 @@ document.getElementById('search').onkeydown=e=>{if(page===12&&e.key==='Enter'){a
 if(window.hosted&&!location.hash)go(13)
 else if(location.protocol==='file:') view.innerHTML='<a href="http://127.0.0.1:8765">Open the connected Reconiq application</a>'
 else if(window.cloudCases&&location.hash==="#quality")go(14)
+else if(location.hash==='#fraud')go(15)
 else if(location.hash==="#access")go(13)
 else if(location.hash==="#history")go(12)
 else if(location.hash==="#platform")go(11)
