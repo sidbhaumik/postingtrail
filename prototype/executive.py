@@ -39,7 +39,7 @@ def report(snapshot, desk, selected, now=None):
                                 value=sum(x['cents'] for x in issues if x['review'])))
     ranking.sort(key=lambda x:(-x['value'],-x['issues'],x['mid']))
     result=dict(run=selected,trend=trend,items=items,merchants=ranking,operations=None,
-                fetched=snapshot['timestamp'],at=now.isoformat())
+                fetched=snapshot['timestamp'],revision=snapshot.get('revision'),at=now.isoformat())
     if desk is None:
         return result
     cases=[]

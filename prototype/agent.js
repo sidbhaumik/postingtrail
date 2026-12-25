@@ -11,14 +11,14 @@ const caseAgent=(()=>{
     simulate:form.elements.simulate.checked,pending:true}
   render()
   try{
-   const response=await fetch('/api/investigate',{method:'POST',headers:{'Content-Type':'application/json'},
+   const response=await fetch('/api/investigate',{signal:AbortSignal.timeout(240000),method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({agent:true,run:job.run,ref:job.ref,revision:job.revision,question:job.question,simulate:job.simulate})})
    if(!response.ok)throw Error(response.status===409?'Snapshot changed. Refresh before running again.':
      response.status===403?'Analyst or checker access required.':'Investigation unavailable. Check Databricks access and retry.')
    const data=await response.json()
    if(data.packet.ref!==job.ref||data.packet.run!==job.run)throw Error('Evidence mismatch. Refresh and retry.')
    job.data=data
-  }catch(e){job.error=e.message}
+  }catch(e){job.error=e.name==='TimeoutError'?'The investigation timed out. Check the source records before retrying.':e.message}
   job.pending=false
   if(page===16)render()
  }

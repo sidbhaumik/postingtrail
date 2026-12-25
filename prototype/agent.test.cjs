@@ -7,7 +7,7 @@ function setup(ready){
  const packet={ref:row.purchase_ref,run:1,ready,id:'abc',flags:[],links:{},steps:[]}
  const data={packet,evidence:{policy:'OPS-206 · test'},claims:[{text:'Inspect records.',sources:['policy']}]}
  const jumps=[]
- const ctx={records:()=>[row],revisionId:'a',run:0,page:16,selected:0,times:['test'],
+ const ctx={AbortSignal,records:()=>[row],revisionId:'a',run:0,page:16,selected:0,times:['test'],
   esc:String,money:String,tag:String,view:{},document:{getElementById:()=>({})},
   aiQuality:{verdict:()=>''},ops:{jump:(...args)=>jumps.push(args)},
   fetch:async()=>({ok:true,json:async()=>data})}
@@ -40,4 +40,15 @@ test('acknowledged draft can populate only a matching open case',async()=>{
  assert.equal(fields.note.value,'User note')
  ctx.revisionId='changed'
  assert.equal(agent.offer(c),'')
+})
+test('a timeout releases the run button and does not transfer a draft',async()=>{
+ const {agent,ctx,c}=setup(true)
+ const fetch=ctx.fetch
+ ctx.fetch=async()=>{throw Object.assign(new Error(),{name:'TimeoutError'})}
+ await agent.start(form)
+ assert.match(ctx.view.innerHTML,/timed out/)
+ assert.equal(agent.offer(c),'')
+ ctx.fetch=fetch
+ await agent.start(form)
+ assert.match(ctx.view.innerHTML,/Analyst review required/)
 })

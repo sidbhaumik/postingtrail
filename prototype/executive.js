@@ -80,16 +80,28 @@ const executive=(()=>{
   dest.innerHTML='<div class=box>'+html+'</div>'
   dest.scrollIntoView({block:'nearest'})
  }
+ async function ensureReplay(){
+  if(snapshots&&(data.revision?revisionId===data.revision:stamp===data.fetched))return true
+  page=0
+  if(!await load())return false
+  if(data.revision&&revisionId!==data.revision){
+   view.innerHTML='<p role=alert>The replay changed. Refresh the executive report before opening evidence.</p><button onclick="go(10)">Refresh report</button>'
+   return false
+  }
+  return true
+ }
  async function matched(){
   run=data.run-1
-  if(!snapshots||stamp!==data.fetched){page=0;await load()}
+  if(!await ensureReplay())return
   if(snapshots){go(2);filter=0;draw()}
  }
  async function transaction(i){
   const ref=data.items[i].ref
   run=data.run-1
-  if(!snapshots||stamp!==data.fetched){page=0;await load()}
-  if(snapshots)go(4,records(run).findIndex(r=>r.purchase_ref===ref))
+  if(!await ensureReplay())return
+  const index=records(run).findIndex(r=>r.purchase_ref===ref)
+  if(index>=0)go(4,index)
+  else go(10)
  }
  function caseAt(i){const c=data.operations.cases[i];ops.jump(c.ref,c.run)}
  return {open,drill,transaction,caseAt,matched}

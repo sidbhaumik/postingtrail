@@ -8,7 +8,7 @@ test('compare settlement controls and return to matching with a batch filter',as
  const data={groups:[],config:{},totals:{clearing:{},posting:{}},batches:{},benchmark:{},
    settlement:{standard:[batch],stress:[{...batch,issues:['Network fee'],cash_gap:500}]}}
  const recon=vm.runInNewContext(fs.readFileSync(__dirname+'/engine.js','utf8')+'\nrecon',
-  {view,run:2,page:8,money:String,esc:String,tag:String,fetch:async()=>({ok:true,json:async()=>data})})
+  {AbortSignal,view,run:2,page:8,money:String,esc:String,tag:String,fetch:async()=>({ok:true,json:async()=>data})})
  await recon.execute({})
  assert.match(view.innerHTML,/Settlement intelligence/)
  recon.tab(true)

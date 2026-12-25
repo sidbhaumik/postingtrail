@@ -18,7 +18,7 @@ const recon=(()=>{
   const token=++request
   view.innerHTML='<h1>Reconciliation 2.0</h1><p role=status>Checking independent clearing, posting and manifest totals…</p>'
   try{
-   const res=await fetch('/api/engine',{method:'POST',headers:{'Content-Type':'application/json'},
+   const res=await fetch('/api/engine',{signal:AbortSignal.timeout(180000),method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({run:snapshot,scenario:examples?'examples':'warehouse',rules,refresh})})
    const data=await res.json()
    if(!res.ok)throw Error(data.error||'Unable to verify source controls.')
@@ -124,7 +124,7 @@ const recon=(()=>{
  async function inspect(i){
   const ref=current.groups[i].ref
   run=snapshot-1
-  if(!snapshots){page=0;await load()}
+  if(!snapshots){page=0;if(!await load())return}
   if(!snapshots)return
   const idx=records(run).findIndex(r=>r.purchase_ref===ref)
   if(idx>=0)go(4,idx)

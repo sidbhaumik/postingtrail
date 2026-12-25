@@ -198,7 +198,7 @@ const ops=(()=>{
   const c=state.cases.find(c=>c.ref===ref)
   if(scale)return archiveDesk.jump(ref.slice(4))
   run=c.run-1
-  if(!snapshots){page=0;await load()}
+  if(!snapshots){page=0;if(!await load())return}
   if(!snapshots)return
   const i=records(run).findIndex(x=>x.purchase_ref===ref)
   if(i>=0)go(4,i)
