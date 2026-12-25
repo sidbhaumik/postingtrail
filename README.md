@@ -4,9 +4,13 @@
 
 **Investigate card payment exceptions from the first unmatched record to independent review.** Reconiq brings authorization, clearing, posting and policy evidence together so issuer teams can investigate a purchase without reconstructing it across warehouse tables.
 
-[Product overview (PDF)](docs/product/discovery/one-pager.pdf) · [Try it offline](#try-it-in-one-minute) · [Quick start](#quick-start) · [15-minute demo](docs/product/demo.md) · [Hosted deployment](hosted/README.md)
+[Watch the demo](#see-it-work) · [Try it offline](#try-it-in-one-minute) · [Quick start](#quick-start) · [15-minute demo](docs/product/demo.md) · [Hosted deployment](hosted/README.md)
 
-![Executive analytics showing 116 of 120 purchases matched, three ready for review and one pending in the synthetic issuer replay](docs/product/executive.jpg)
+## See it work
+
+[![Transaction 360 for a $245 purchase: two postings had the same amount, and a later correction withdrew one of them](docs/product/demo.jpg)](docs/product/demo.mp4)
+
+[Watch the one-minute walkthrough](docs/product/demo.mp4), recorded from the offline demo. It has captions and no sound.
 
 ## Did the customer pay twice?
 
@@ -16,7 +20,7 @@ A $245 purchase clears once at Summit Outfitters. Two posting records each show 
 2. **Check the procedure.** Policy `OPS-206` requires the analyst to preserve both references and ask payment operations to verify the link. The amounts alone cannot establish a duplicate charge.
 3. **Review the evidence.** The investigation agent drafts a cited explanation. If the AI judges disagree, the draft stays on hold. A separate human reviewer can return or approve the analyst’s submission.
 
-> **Demo release · Synthetic data only.** Reconiq does not move money or confirm customer impact. Development is focused on stabilization and [customer discovery](docs/product/discovery/README.md).
+> **Demo release · Synthetic data only.** Reconiq does not move money or confirm customer impact.
 
 ## Try it in one minute
 
@@ -29,6 +33,12 @@ python3 demo/server.py
 ```
 
 Your browser opens at `http://localhost:8780`. The [offline demo](demo/README.md) runs Reconiq's own matching, reporting and validation code on saved Databricks results. AI answers are recordings of real runs.
+
+The app opens on the four screens an investigator needs:
+
+**Exceptions** (what did not match) → **Transaction 360°** (the evidence, and when it changed) → **Investigation agent** (a cited draft) → **Cases** (independent review)
+
+Matching rules, executive figures, fraud signals and platform pages are under **More**.
 
 ## Quick start
 
@@ -129,7 +139,7 @@ The local server uses one CLI profile. The hosted app uses each user’s permiss
 | Reconciliation | [Matching and control totals](docs/product/engine-v2.md) · [Historical investigations](docs/product/history.md) · [Executive metrics](docs/product/executive.md) |
 | AI and policies | [Investigation Copilot](prototype/README.md#investigation-copilot) · [Local document publishing](prototype/README.md#management-workspace) · [Evaluation](prototype/README.md#evaluation) |
 | Case management | [Local setup and SLAs](docs/product/operations.md) · [Hosted case operations](hosted/README.md#cloud-case-operations) · [Access and audit](docs/product/governance.md) |
-| Product and validation | [Requirements](docs/product/product-requirements.md) · [Chrome audit](docs/product/chrome-audit.md) · [Discovery kit](docs/product/discovery/README.md) |
+| Product and validation | [Requirements](docs/product/product-requirements.md) · [Chrome audit](docs/product/chrome-audit.md) |
 
 ## Developer checks
 
@@ -142,3 +152,7 @@ node --test hosted/quality-ui.test.cjs prototype/*.test.cjs
 ```
 
 The [CI workflow](.github/workflows/checks.yml) also runs PostgreSQL integration tests and verifies the hosted package. Live workspace and browser checks are separate.
+
+## License
+
+[MIT](LICENSE)

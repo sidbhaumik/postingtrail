@@ -1,6 +1,6 @@
 # Reconiq | Issuer reconciliation MVP
 
-Draft 0.1 · 12 December 2026 · [Market evidence and discovery gate](market-research.md)
+Draft 0.1 · 12 December 2026
 
 ## Product outcome
 
@@ -74,8 +74,6 @@ Start with hand-checkable fixtures for exact match, same-amount unrelated purcha
 | No unauthorized reads or case changes in the test suite | Exercise analyst, supervisor and restricted identities |
 | Faster investigation at equal or better routing accuracy | Target 30% lower median active time than the strongest baseline. Measure handoffs and waiting separately. |
 
-Run a pilot with three analysts and 12 comparable cases each. Rotate case variants across saved SQL, [Genie with trusted assets](https://docs.databricks.com/aws/en/genie-agents/concepts) plus existing ticketing, and Reconiq. Give every arm the same source access, business rules and training. Score the route and evidence blind. Repeat a subset with template-only summaries to isolate AI value. This small study informs iteration and cannot establish population-wide gains.
-
 ## Delivery sequence
 
 1. **Week 1** — Validate the workflow, agree on source contracts and prototype the three-run demo.
@@ -85,8 +83,4 @@ Run a pilot with three analysts and 12 comparable cases each. Rotate case varian
 5. **Week 5** — Add evidence-bound summaries, the Genie baseline and access tests.
 6. **Week 6** — Run evaluation, measure compute costs and conduct a synthetic demonstration.
 
-Expand toward one million clearing rows after fixture correctness. Defer free-form investigation, predictive matching and new networks until pilot results justify them.
-
-## Decisions required from a design partner
-
-Confirm the shared reference key, posting calendar, completeness signal, corrected-file convention, system of record for cases and person authorized to close them. If the issuer already owns matching, accept a supplied exception ID and source references as the starting point.
+Expand toward one million clearing rows after fixture correctness.
