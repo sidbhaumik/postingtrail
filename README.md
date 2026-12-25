@@ -1,5 +1,7 @@
 # Reconiq
 
+[Customer discovery and market validation kit](docs/product/discovery/README.md)
+
 Investigate issuer clearing and posting exceptions with synthetic data, Databricks SQL, evidence-linked explanations and versioned policy search.
 
 **Demo release · Feature freeze** — [15-minute walkthrough, architecture and rehearsal checks](docs/product/demo.md) · [Hosted deployment](hosted/README.md)
