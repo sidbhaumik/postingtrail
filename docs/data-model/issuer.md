@@ -1,4 +1,4 @@
-# Reconiq issuer data contract
+# PostingTrail issuer data contract
 
 One fictional issuer, Meridian Bank. Version 1 covers USD purchase presentments against cardholder postings. Amounts are integer cents. A clearing item is the unit of review. Every reference is synthetic. No PAN, bank credentials or real customer information are needed.
 

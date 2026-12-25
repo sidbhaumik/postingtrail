@@ -1,8 +1,8 @@
-# Reconiq
+# PostingTrail
 
-[![Reconiq checks](https://github.com/sidbhaumik/reconiq/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/sidbhaumik/reconiq/actions/workflows/checks.yml)
+[![PostingTrail checks](https://github.com/sidbhaumik/postingtrail/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/sidbhaumik/postingtrail/actions/workflows/checks.yml)
 
-**Investigate card payment exceptions from the first unmatched record to independent review.** Reconiq brings authorization, clearing, posting and policy evidence together so issuer teams can investigate a purchase without reconstructing it across warehouse tables.
+**Investigate card payment exceptions from the first unmatched record to independent review.** PostingTrail brings authorization, clearing, posting and policy evidence together so issuer teams can investigate a purchase without reconstructing it across warehouse tables.
 
 [Watch the demo](#see-it-work) · [Try it offline](#try-it-in-one-minute) · [Quick start](#quick-start) · [15-minute demo](docs/product/demo.md) · [Hosted deployment](hosted/README.md)
 
@@ -20,19 +20,19 @@ A $245 purchase clears once at Summit Outfitters. Two posting records each show 
 2. **Check the procedure.** Policy `OPS-206` requires the analyst to preserve both references and ask payment operations to verify the link. The amounts alone cannot establish a duplicate charge.
 3. **Review the evidence.** The investigation agent drafts a cited explanation. If the AI judges disagree, the draft stays on hold. A separate human reviewer can return or approve the analyst’s submission.
 
-> **Demo release · Synthetic data only.** Reconiq does not move money or confirm customer impact.
+> **Demo release · Synthetic data only.** PostingTrail does not move money or confirm customer impact.
 
 ## Try it in one minute
 
 No Databricks account, API key or packages needed. You need Git and Python 3.11 or later.
 
 ```sh
-git clone https://github.com/sidbhaumik/reconiq.git
-cd reconiq
+git clone https://github.com/sidbhaumik/postingtrail.git
+cd postingtrail
 python3 demo/server.py
 ```
 
-Your browser opens at `http://localhost:8780`. The [offline demo](demo/README.md) runs Reconiq's own matching, reporting and validation code on saved Databricks results. AI answers are recordings of real runs.
+Your browser opens at `http://localhost:8780`. The [offline demo](demo/README.md) runs PostingTrail's own matching, reporting and validation code on saved Databricks results. AI answers are recordings of real runs.
 
 The app opens on the four screens an investigator needs:
 
@@ -55,8 +55,8 @@ Matching rules, executive figures, fraud signals and platform pages are under **
 Use Git and a Bash or Zsh terminal. Run the remaining commands from the repository root.
 
 ```sh
-git clone https://github.com/sidbhaumik/reconiq.git
-cd reconiq
+git clone https://github.com/sidbhaumik/postingtrail.git
+cd postingtrail
 ```
 
 ### 2. Prepare the synthetic replay
@@ -90,7 +90,7 @@ uv run --python 3.12 --with-requirements prototype/requirements.txt prototype/se
   --warehouse "$RECONIQ_WAREHOUSE_ID"
 ```
 
-Open [Reconiq on localhost](http://127.0.0.1:8765). Keep the server on a trusted machine because local requests share your CLI identity. Stop it with **Ctrl+C**.
+Open [PostingTrail on localhost](http://127.0.0.1:8765). Keep the server on a trusted machine because local requests share your CLI identity. Stop it with **Ctrl+C**.
 
 ## Your first investigation
 
@@ -123,13 +123,15 @@ flowchart LR
     B --> C[Databricks SQL]
     H[Late and corrected files] --> I[Decision history]
     I --> C
-    C --> D[Reconiq]
+    C --> D[PostingTrail]
     D --> E[Policy retrieval and Model Serving]
     D --> F[Case workflow]
     F --> G[Local PostgreSQL or hosted Lakebase]
 ```
 
 The local server uses one CLI profile. The hosted app uses each user’s permissions for SQL and model calls, and the app identity for Lakebase. Deploy only the [staged package](hosted/README.md#package-and-test). Keep credentials and `prototype/.knowledge/` private.
+
+> **About the name `reconiq`.** PostingTrail was first called Reconiq. Databricks objects such as `workspace.reconiq`, the hosted app name and the `RECONIQ_` settings keep the old name so existing deployments continue to work.
 
 ## Explore the project
 

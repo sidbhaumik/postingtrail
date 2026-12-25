@@ -1,4 +1,4 @@
-# Reconiq visual and UX audit
+# PostingTrail visual and UX audit
 
 The demo uses an analyst account and synthetic purchases. This audit covers navigation and visible layout. The two-person rehearsal still needs to exercise submission, return, resubmission and approval.
 

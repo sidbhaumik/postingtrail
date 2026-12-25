@@ -115,7 +115,7 @@ window.riskDesk=(()=>{
  function download(){
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify({exported:new Date(),...report},null,2)],{type:'application/json'}))
-  a.download='reconiq-model-risk.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+  a.download='postingtrail-model-risk.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
  return {open,show,aggregate,download,calibrationPanel,
   compare(i){candidate=i;focusId=null;filter='exceptions';show('Calibration')},

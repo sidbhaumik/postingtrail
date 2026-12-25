@@ -1,6 +1,6 @@
 # Offline demo
 
-Run Reconiq on your computer without Databricks.
+Run PostingTrail on your computer without Databricks.
 
 ```sh
 python3 demo/server.py

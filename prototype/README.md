@@ -1,6 +1,6 @@
-# Reconiq connected demo
+# PostingTrail connected demo
 
-Open [Reconiq](http://127.0.0.1:8765) while the local server is running. To restart from the repository root with Python 3 and the authenticated Databricks CLI, run
+Open [PostingTrail](http://127.0.0.1:8765) while the local server is running. To restart from the repository root with Python 3 and the authenticated Databricks CLI, run
 
 ```sh
 uv run --python 3.12 --with-requirements prototype/requirements.txt prototype/server.py --profile YOUR_PROFILE --warehouse YOUR_WAREHOUSE_ID --manage

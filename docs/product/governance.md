@@ -1,8 +1,8 @@
-# Reconiq access and audit
+# PostingTrail access and audit
 
 Run the [local case desk](operations.md) with both role systems enabled. Open **Access & audit** to inspect the current tab’s effective permissions. The server resolves the two credentials independently. A missing or unknown credential gets reader privileges in that workspace. Local readers can view synthetic data and invoke read APIs. The local server ignores forwarded identity headers.
 
-Use the role launchers in the private, Git-ignored directory `prototype/.knowledge`. **Clear session roles** removes both credentials from the current tab. To revoke an existing credential across tabs, stop Reconiq, run the command below and restart. Replace checker with jordan, maya, author or reviewer as needed.
+Use the role launchers in the private, Git-ignored directory `prototype/.knowledge`. **Clear session roles** removes both credentials from the current tab. To revoke an existing credential across tabs, stop PostingTrail, run the command below and restart. Replace checker with jordan, maya, author or reviewer as needed.
 
 ```sh
 .venv/bin/python prototype/setup_cases.py --rotate checker

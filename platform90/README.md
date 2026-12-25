@@ -1,4 +1,4 @@
-# Reconiq scale replay
+# PostingTrail scale replay
 
 Run from this directory in the designated development workspace. The bundle creates an on-demand Lakeflow Job on standard serverless compute. There is no schedule. It uses one Spark notebook task with sequential phase gates, keeping the cluster startup separate from measured processing. Source and result tables are separate from the 120-purchase application. Do not use the job against production tables.
 

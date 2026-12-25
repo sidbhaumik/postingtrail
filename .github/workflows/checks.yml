@@ -1,4 +1,4 @@
-name: Reconiq checks
+name: PostingTrail checks
 on: [push, pull_request]
 permissions:
   contents: read

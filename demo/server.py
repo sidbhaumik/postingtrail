@@ -1,4 +1,4 @@
-"""Reconiq without Databricks. Runs the real application code on saved responses.
+"""PostingTrail without Databricks. Runs the real application code on saved responses.
 
     python3 demo/server.py
 
@@ -6,7 +6,7 @@ Needs Python 3.11 or later and nothing else. It makes no network requests.
 """
 import sys
 if sys.version_info < (3, 11):
-    sys.exit('The Reconiq demo needs Python 3.11 or later. This is ' + sys.version.split()[0] + '.')
+    sys.exit('The PostingTrail demo needs Python 3.11 or later. This is ' + sys.version.split()[0] + '.')
 
 import argparse
 import hashlib
@@ -218,7 +218,7 @@ def serve(port):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Run Reconiq on saved data, without Databricks.')
+    parser = argparse.ArgumentParser(description='Run PostingTrail on saved data, without Databricks.')
     parser.add_argument('--port', type=int, default=8780)
     parser.add_argument('--no-open', action='store_true', help='Do not open a browser')
     options = parser.parse_args()
@@ -227,7 +227,7 @@ if __name__ == '__main__':
     except OSError:
         sys.exit(f'Port {options.port} is in use. Try --port {options.port + 1}.')
     address = f'http://localhost:{options.port}'
-    print(f'Reconiq demo · {address} · Stop with Ctrl+C', flush=True)
+    print(f'PostingTrail demo · {address} · Stop with Ctrl+C', flush=True)
     if not options.no_open:
         webbrowser.open(address)
     try:

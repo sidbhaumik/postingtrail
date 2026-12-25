@@ -1,6 +1,6 @@
-# Reconiq demo walkthrough
+# PostingTrail demo walkthrough
 
-**Did the customer pay twice?** An issuer investigator needs to explain why one purchase has two possible posting records. Follow the evidence through the case decision. Reconiq brings the transaction, network of related purchases, policy and review history together. The demo uses synthetic records throughout.
+**Did the customer pay twice?** An issuer investigator needs to explain why one purchase has two possible posting records. Follow the evidence through the case decision. PostingTrail brings the transaction, network of related purchases, policy and review history together. The demo uses synthetic records throughout.
 
 This walkthrough uses the hosted app. Add the `#` names below to your own app address. For a version that needs no Databricks account, use the [offline demo](../../demo/README.md).
 
@@ -42,7 +42,7 @@ Open the sections below in separate tabs. Rehearse the agent once. Keep that res
 
 ```mermaid
 flowchart LR
-  A[Analyst or checker] --> B[Reconiq on Databricks Apps]
+  A[Analyst or checker] --> B[PostingTrail on Databricks Apps]
   B -->|User permissions| C[Databricks SQL]
   C --> D[Gold transaction replay and policy index]
   C --> E[Clearing, posting and delivery controls]

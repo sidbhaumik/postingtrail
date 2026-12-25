@@ -1,6 +1,6 @@
-# Reconiq on Databricks Apps
+# PostingTrail on Databricks Apps
 
-Reconiq offers cloud case management and read-only access to the issuer replay, 90-day history, engine simulator, executive analytics, platform monitoring and Copilot. It requires the Databricks Apps proxy. It must never be reachable directly over a public network. Only the proxy should supply identity and access-token headers. Restrict app access to the intended workspace users.
+PostingTrail offers cloud case management and read-only access to the issuer replay, 90-day history, engine simulator, executive analytics, platform monitoring and Copilot. It requires the Databricks Apps proxy. It must never be reachable directly over a public network. Only the proxy should supply identity and access-token headers. Restrict app access to the intended workspace users.
 
 The app requires a forwarded identity and user token on each data request. Each request builds a separate SDK client. It never substitutes the app service principal for a missing token. Users need permission to use the bound warehouse, read the referenced synthetic data and invoke the relevant model endpoints. The workspace identity screen does not prove that the user can query Gold. SQL and model authorization are enforced when accessed.
 
@@ -150,7 +150,7 @@ With a profile, the runner logs aggregate metrics and configuration to the user'
 
 In hosted **Copilot**, enable **Check each answer claim against its citations** before asking about a synthetic purchase. The setting is opt-in because it adds latency and two model requests per claim. Search-only, case briefs, executive summaries, history and answers without generated claims skip the check. Judges use the signed-in caller's Model Serving permissions. No endpoint is provisioned.
 
-Reconiq sends each claim and only the evidence referenced by that claim separately to Qwen3 Next 80B and Llama 3.3 70B. Expand the verdict beside the claim to compare votes and review the original sources. The app keeps the answer visible for human review. These checks never update a transaction, policy or case.
+PostingTrail sends each claim and only the evidence referenced by that claim separately to Qwen3 Next 80B and Llama 3.3 70B. Expand the verdict beside the claim to compare votes and review the original sources. The app keeps the answer visible for human review. These checks never update a transaction, policy or case.
 
 | Verdict | Meaning |
 |---|---|
@@ -229,7 +229,7 @@ The rules flag two or more customers per device across the available history. Ve
 
 ### Investigation agent demo
 
-Open #agent in hosted Reconiq as an analyst or checker, or select Run investigation agent from Transaction 360°. Select TXN-104831 on Run 01, optionally include simulated device evidence and run the investigation. Use TXN-104829 on Run 01 to demonstrate an incomplete feed. The run button uses the signed-in account's SQL and model permissions.
+Open #agent in hosted PostingTrail as an analyst or checker, or select Run investigation agent from Transaction 360°. Select TXN-104831 on Run 01, optionally include simulated device evidence and run the investigation. Use TXN-104829 on Run 01 to demonstrate an incomplete feed. The run button uses the signed-in account's SQL and model permissions.
 
 The server selects the transaction from the revision-checked 120-purchase Gold replay and compares independent Engine 2.0 clearing and posting records. The Gold snapshot sorts posting IDs and amounts separately, so both sets are checked independently. Issuer links are exact ID matches through authorization time. The optional device exercise stays out of model evidence. No live device feed, customer harm determination or fraud decision is involved.
 

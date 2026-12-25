@@ -1,4 +1,4 @@
-"""Evaluate a running Reconiq instance using synthetic questions only."""
+"""Evaluate a running PostingTrail instance using synthetic questions only."""
 import json
 import os
 import urllib.request as http

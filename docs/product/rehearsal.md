@@ -1,4 +1,4 @@
-# Reconiq enterprise demo rehearsal
+# PostingTrail enterprise demo rehearsal
 
 The opening question is “Did the customer pay twice?” Use the [presenter guide](demo.md) to repeat the walkthrough. All purchases and policies here are synthetic.
 

@@ -1,4 +1,4 @@
-# Reconiq | Issuer reconciliation MVP
+# PostingTrail | Issuer reconciliation MVP
 
 Draft 0.1 · 12 December 2026
 

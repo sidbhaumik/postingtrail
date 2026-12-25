@@ -1,4 +1,4 @@
-"""Local-only Reconiq demo. Only approved knowledge publications write Delta revisions."""
+"""Local-only PostingTrail demo. Only approved knowledge publications write Delta revisions."""
 import argparse
 import json
 import subprocess

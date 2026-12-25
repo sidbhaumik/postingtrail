@@ -1,4 +1,4 @@
-"""Rehearse synthetic Reconiq evidence without submitting decisions or running inference."""
+"""Rehearse synthetic PostingTrail evidence without submitting decisions or running inference."""
 import argparse
 import time
 

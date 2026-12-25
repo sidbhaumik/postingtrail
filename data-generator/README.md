@@ -1,4 +1,4 @@
-# Reconiq synthetic issuer replay
+# PostingTrail synthetic issuer replay
 
 [Domain contract](../docs/data-model/issuer.md) · [Validation query](validate.sql)
 

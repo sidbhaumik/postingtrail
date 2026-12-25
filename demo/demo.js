@@ -14,7 +14,7 @@ window.demo={
    <button onclick="demo.open('TXN-104831',1,16)">2. Ask the investigation agent</button>
    <button onclick="ops.jump('TXN-104831',1)">3. Resolve the case</button></div>
    <p><button onclick="demo.open('TXN-104829',1)">Also see a late file change a decision</button></p>
-   <p><small>This demo runs Reconiq’s own matching and reporting code on saved Databricks results. AI answers are recordings of real runs. All data is synthetic.</small></p></div>`
+   <p><small>This demo runs PostingTrail’s own matching and reporting code on saved Databricks results. AI answers are recordings of real runs. All data is synthetic.</small></p></div>`
  },
  act(user){this.user=user;ops.refresh()},
  roles(c){

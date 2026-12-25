@@ -25,5 +25,5 @@ def provision(folder,name,rotate=False):
     if name!='postgres':
         fragment='access' if name in ('author','reviewer') else 'ops'
         private_write(folder/(name+'.html'),
-            f'<!doctype html><meta name="referrer" content="no-referrer"><a href="http://127.0.0.1:8765/#{fragment}={key}">Open Reconiq as {name.title()}</a>')
+            f'<!doctype html><meta name="referrer" content="no-referrer"><a href="http://127.0.0.1:8765/#{fragment}={key}">Open PostingTrail as {name.title()}</a>')
     return key
