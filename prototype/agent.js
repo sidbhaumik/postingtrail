@@ -1,5 +1,5 @@
 const caseAgent=(()=>{
- let active=null,initialized=false
+ let active=null
  const goals=['Investigate the payment and recommend the next policy step.',
   'Explain the posting discrepancy and identify missing evidence.',
   'Review customer and merchant activity and explain what needs independent review.']
@@ -40,13 +40,12 @@ const caseAgent=(()=>{
    <p>${esc(p.goal)}</p>
    ${p.ready?'':'<p>Transfer disabled. Check source completeness, posting status, model availability and policy citations. All claims require support from both judges.</p>'}
    ${data.claims.map((c,i)=>`<div class=line><p>${esc(c.text)}</p>${aiQuality.verdict(data.semantic,i)}${c.sources.map(k=>detail(k,data.evidence[k])).join('')}</div>`).join('')}
-   ${p.ready&&window.demo?'<p>In the full app, an analyst reviews this draft, then a separate checker approves the case.</p>':p.ready?`<label><input type=checkbox onchange="caseAgent.ack(this.checked)" ${active.reviewed?'checked':''}> I reviewed the evidence and draft</label>
+   ${p.ready?`<label><input type=checkbox onchange="caseAgent.ack(this.checked)" ${active.reviewed?'checked':''}> I reviewed the evidence and draft</label>
    <button id=agentHandoff class=primary ${active.reviewed?'':'disabled'} onclick="caseAgent.handoff()">Review in Cases →</button>
    <p>Only an owned open case on the same run can accept the draft. Submission and checker approval remain separate.</p>`:''}
    <details><summary>All source records and policies</summary>${Object.entries(data.evidence).map(([k,v])=>detail(k,v)).join('')}</details></div>`
  }
  function render(){
-  initialized=true
   const rows=records(run),x=rows[selected],a=matches(x)?active:null
   view.innerHTML=`<section><div><h1>Investigation agent</h1><p>${window.demo?'Recorded AI runs':'Databricks Gold'} · Synthetic issuer replay · Read only</p></div>
     <button onclick="go(4,selected)">Transaction 360°</button></section>
@@ -85,7 +84,7 @@ const caseAgent=(()=>{
   link.download=active.ref+'-run-'+active.run+'-investigation.json'
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
  }
- return {initialized:()=>initialized,start,render,offer,fill,download,
+ return {start,render,offer,fill,download,
   ack(v){active.reviewed=v;document.getElementById('agentHandoff').disabled=!v},
   handoff(){if(active?.reviewed&&active.data?.packet.ready&&matches(records(run)[selected]))ops.jump(active.ref,active.run)}}
 })()

@@ -58,6 +58,10 @@ tr[onclick]:hover,tr[onclick]:focus-within{background:#edf8f6}
 .timeline li.now:before{background:#138779;box-shadow:0 0 0 2px #138779}
 .timeline li.later:before{background:white;box-shadow:inset 0 0 0 2px #7991ac}
 .timeline p{margin:5px 0 2px}.timeline small{overflow-wrap:anywhere}
+aside details{margin-top:14px;border-top:1px solid #2c475c;padding-top:8px}
+aside summary{color:#c7d3df;cursor:pointer;padding:8px 12px;font-size:13px;border-radius:8px}
+aside summary:hover{background:#244357}aside summary:focus-visible{outline-color:#68ead6}
+@media(max-width:760px){aside small,aside details{grid-column:1/-1;margin:4px 0}aside details[open]>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}aside summary{min-height:44px;display:list-item;padding:11px 8px}}
 @media(max-width:360px){.stats{grid-template-columns:1fr}}
 </style>
 <button id="workspaceMenu" aria-expanded="false" aria-controls="nav" onclick="toggleMenu()"><span>Reconiq</span><span>☰ Workspaces</span></button>
@@ -76,7 +80,7 @@ const reasons=['Matched','Data blocked','Missing posting','Amount mismatch','Amb
 const colors=['good','warn','bad','warn','warn','']
 paths.push("M3 12a9 9 0 1 0 3-7L3 8m0-6v6h6m3-1v6l4 2")
 paths.push("M12 2l9 4v6c0 5-5 8-9 10-4-2-9-5-9-10V6zM8 12l3 3 5-6")
-let run=0,page=0,selected=0,query='',filter=-1
+let run=0,page=3,selected=0,moreOpen=false,query='',filter=-1
 const money=n=>(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const tag=(s,c='')=>'<span class="tag '+c+'">'+esc(s)+'</span>'
@@ -103,11 +107,12 @@ async function load(){
   }))
   if(next.some(a=>a.length!==120||new Set(a.map(r=>r.purchase_ref)).size!==120))throw Error('Incomplete replay')
   decisionTimeline.clear()
+  // Open the example customer question first, until someone picks another purchase.
+  if(!snapshots)selected=Math.max(0,next[run].findIndex(r=>r.purchase_ref==='TXN-104831'))
   policies=nextPolicies;snapshots=next;revisionId=revision
   times=snapshots.map(a=>esc(a[0].local_time))
   stamp=timestamp;loaded=new Date(timestamp*1000).toLocaleTimeString()
   if(page===15)fraudDesk.initialize(records(run))
-  if(page===16&&!caseAgent.initialized())selected=Math.max(0,records(run).findIndex(r=>r.purchase_ref==='TXN-104831'))
   draw()
   return true
  }catch(error){
@@ -117,7 +122,10 @@ async function load(){
   return false
  }
 }
-function go(p,i=selected){closeMenu();loading++;if(window.demo?.hidden.includes(p))p=0;if(window.hosted && (p===7 || (p===9&&!window.cloudCases)))p=13;page=p;history.replaceState(null,'',p===7?'#knowledge':p===8?'#engine':p===9?'#cases':p===10?'#executive':p===11?'#platform':p===12?'#history':p===16?'#agent':p===15?'#fraud':p===14?'#quality':p===13?'#access':location.pathname);if(!snapshots&&(p<7||p===15||p===16)){load();return}selected=i;query='';filter=-1;investigation=null;draw();scrollTo(0,0)}
+function go(p,i=selected){closeMenu();moreOpen=false;loading++;if(window.demo?.hidden.includes(p))p=3;if(window.hosted && (p===7 || (p===9&&!hasCases())))p=13;page=p;history.replaceState(null,'',p===7?'#knowledge':p===8?'#engine':p===9?'#cases':p===10?'#executive':p===11?'#platform':p===12?'#history':p===16?'#agent':p===15?'#fraud':p===14?'#quality':p===13?'#access':location.pathname);if(!snapshots&&(p<7||p===15||p===16)){load();return}selected=i;query='';filter=-1;investigation=null;draw();scrollTo(0,0)}
+// The main path is exceptions, transaction, investigation and cases. Everything else sits under More.
+const hasCases=()=>!window.hosted||!!window.cloudCases||!!window.demo
+const investigator=()=>window.cloudCases||window.demo?16:5
 function change(r){run=+r;investigation=null;draw()}
 function table(rows){
  return rows.length?'<table><thead><tr><th>Transaction</th><th>Merchant</th><th>Card</th><th>Cleared</th><th>Result</th><th>Evidence</th></tr></thead><tbody>'+rows.map(x=>`<tr onclick="go(4,${x.i})"><td><a style="color:inherit" href="#view" onclick="event.preventDefault()">TXN-${x.id}</a></td><td>${x.merchant}</td><td>•• ${x.card}</td><td>${money(x.cents)}</td><td>${tag(reasons[x.status],colors[x.status])}</td><td>Inspect　›</td></tr>`).join('')+'</tbody></table>':'<p>No results. Try another search or run.</p>'
@@ -195,18 +203,20 @@ function draw(){
  const labels=[...pages,'AI quality & governance','Fraud intelligence','Investigation agent']
  const icons=[...paths,paths[13],'M12 4l-7 14h14zM9 4h6M2 18h6m8 0h6','M4 3h13v9M4 3v18h8M7 8h7M7 12h4M19 19l3 3M20 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0']
  if(window.hosted)labels[13]='Workspace access'
- const order=[0,1,2,3,4,5,16,15,6,7,8,9,10,11,12,13,14].filter(i=>{
+ const visible=i=>{
   if(window.demo)return !demo.hidden.includes(i)
   if(i===7)return !window.hosted
-  if(i===9)return !window.hosted||window.cloudCases
+  if(i===9)return hasCases()
   return i!==14&&i!==16||window.cloudCases
- })
- const sections={0:'Workspace',3:'Investigation',6:'Platform'}
- nav.innerHTML='<strong>Reconiq</strong>'+order.map(i=>{
+ }
+ const main=[3,4,investigator(),9].filter(visible)
+ const more=[0,1,2,5,15,6,7,8,10,11,12,13,14].filter(i=>visible(i)&&!main.includes(i))
+ const link=i=>{
   const action=i===15?'snapshots?fraudDesk.example():go(15)':'go('+i+')'
-  return (sections[i]?'<small>'+sections[i].toUpperCase()+'</small>':'')+
-   `<button ${page===i?'class="on" aria-current="page"':''} onclick="${action}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${icons[i]}"/></svg>${esc(labels[i])}</button>`
- }).join('')+'<small>SYNTHETIC DATA</small>'
+  return `<button ${page===i?'class="on" aria-current="page"':''} onclick="${action}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="${icons[i]}"/></svg>${esc(labels[i])}</button>`
+ }
+ nav.innerHTML='<strong>Reconiq</strong><small>INVESTIGATE</small>'+main.map(link).join('')+
+  `<details ${moreOpen||more.includes(page)?'open':''} ontoggle="moreOpen=this.open"><summary>More</summary><div>${more.map(link).join('')}</div></details><small>SYNTHETIC DATA</small>`
  document.getElementById('search').placeholder=page===12?'History · reference, account or merchant ID':'Search ID, merchant or card ending ↵'
  if(window.cloudCases||window.demo){
   if(page===16){caseAgent.render();return}
@@ -226,7 +236,7 @@ function draw(){
  let html=`<section><div><h1>${pages[page]}</h1><p>Issuer operations · ${esc(x.local_day)} · USD</p></div><select aria-label="Run snapshot" onchange="change(this.value)">${times.map((t,i)=>`<option value="${i}" ${run===i?'selected':''}>Run 0${i+1}　·　${t} CT</option>`).join('')}</select></section>`
  html+='<section><small>'+(window.demo?'Saved Databricks results · Synthetic data · Recorded '+new Date(stamp*1000).toLocaleDateString():'Databricks Gold · Synthetic data · Fetched '+loaded+' local time')+'</small><button onclick="load()">Refresh data</button></section>'
  if(rows.some(t=>!t.verified))html+='<p class="tag warn">Partial data · Check posting controls</p>'
- if(window.demo&&!page)html+=demo.start()
+ if(window.demo&&page===3)html+=demo.start()
  if(page===1)html+='<button class=primary onclick="go(8)">Open Engine 2.0 →</button>'
  if(page<=1){
  html+='<div class=stats>'+[['Cleared value',money(sum(rows)),rows.length+' purchases'],['Match rate',((rows.length-issues.length)*100/rows.length).toFixed(2)+'%',rows.length-issues.length+' exact pairs'],['Exceptions',issues.length,review.length+' ready for review'],['Review value',money(sum(review)),'Excludes blocked & pending']].map(a=>`<div class=box>${a[0]}<b>${a[1]}</b><small>${a[2]}</small></div>`).join('')+'</div>'
@@ -241,13 +251,11 @@ function draw(){
  if(page===4||page===5){
  const posted=x.posts.map(money).join(' and ')||'No record found'
  const evidence=[['Authorization',x.authorization_id+' · '+new Date(x.event_at).toLocaleString()],['Merchant','M-'+x.merchant_id+' · '+x.merchant_name],['Clearing',x.clearing_id+' · '+money(x.cents)],['Cardholder posting',posted+' · '+x.batch_id+' '+x.evidence.join(', ')],['Delivery control',x.verified?'Received · count and amount verified':'Unverified · '+x.batch_id]].map(([k,v])=>[k,esc(v)])
- html+=`<div class=box><section><div><small>TXN-${x.id} · Card •• ${x.card}</small><h1>${money(x.cents)}</h1>${x.merchant}</div>${tag(reasons[s],colors[s])}<button onclick="fraudDesk.start(selected)">Fraud intelligence</button>${window.demo?'<button class=primary onclick="go(16)">Investigation agent →</button>':`<button onclick="go(${page===4?5:4})">${page===4?'Open copilot':'Transaction 360°'} →</button>`}</section></div>
- ${window.cloudCases?'<button class=primary onclick="go(16)">Run investigation agent →</button>':''}
+ html+=`<div class=box><section><div><small>TXN-${x.id} · Card •• ${x.card}</small><h1>${money(x.cents)}</h1>${x.merchant}</div>${tag(reasons[s],colors[s])}<div class=row><button onclick="fraudDesk.start(selected)">Related activity</button>${hasCases()?'<button onclick="ops.jump(records(run)[selected].purchase_ref,run+1)">Open case</button>':''}${page===4?'<button class=primary onclick="go(investigator())">Investigate →</button>':'<button onclick="go(4)">Transaction 360° →</button>'}</div></section></div>
  ${page===4?decisionTimeline.panel(x):''}
  ${policyPanel(x)}
  <div class=grid><div class=box><h2>Source evidence · Run 0${run+1}</h2>${evidence.map(([k,v],i)=>`<div class=line><b>[${i+1}] ${k}</b><p>${v}</p></div>`).join('')}<details><summary>Inspect matching logic</summary>Rule v1 · Same issuer, account token, purchase reference and currency. A single posting must agree in cents. Authorization is supporting context. Snapshot taken at ${times[run]} CT.</details></div>
- ${window.demo?'':copilotPanel(x)}</div>
- ${window.demo?'':window.hosted&&!window.cloudCases?'<p>Case operations are available in the local sandbox.</p>':`<div class=box><h2>Case operations</h2><button class=primary onclick="ops.jump(records(run)[selected].purchase_ref,run+1)">Open case history</button><p>Assignment, notes and independent approval are managed in PostgreSQL.</p></div>`}`
+ ${page===5?copilotPanel(x):''}</div>`
  }
  if(page===6){
  const batches=[...new Map(rows.map(t=>[t.batch_id,t])).values()]
@@ -256,8 +264,7 @@ function draw(){
  view.innerHTML=html
 }
 document.getElementById('search').onkeydown=e=>{if(page===12&&e.key==='Enter'){archiveDesk.find(e.target.value);return}if(e.key==='Enter'&&!snapshots&&page>=7){query=e.target.value.trim().toLowerCase();page=2;history.replaceState(null,'',location.pathname);load();return}if(snapshots&&e.key==='Enter'){go(2);query=e.target.value.trim().toLowerCase();e.target.value='';draw()}}
-if(window.hosted&&!window.demo&&!location.hash)go(13)
-else if(location.protocol==='file:') view.innerHTML='<a href="http://127.0.0.1:8765">Open the connected Reconiq application</a>'
+if(location.protocol==='file:') view.innerHTML='<a href="http://127.0.0.1:8765">Open the connected Reconiq application</a>'
 else if(window.cloudCases&&location.hash==="#quality")go(14)
 else if((window.cloudCases||window.demo)&&location.hash==='#agent')go(16)
 else if(location.hash==='#fraud')go(15)

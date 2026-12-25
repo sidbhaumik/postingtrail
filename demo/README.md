@@ -12,18 +12,27 @@ You need Python 3.11 or later and nothing else. The server listens only on your 
 
 | Part | In the demo |
 | --- | --- |
-| Matching, exception rules, executive figures, timeline checks, claim validation | The application's own Python code, running now |
+| Matching, exception rules, case workflow, executive figures, timeline checks, claim validation | The application's own Python code, running now |
 | Query results from Databricks SQL | Saved in `responses.json` |
 | AI drafts, policy search vectors and judge votes | Saved from real model calls, for eight purchase and run pairs |
 | All purchases, customers and merchants | Synthetic |
 
 Three of the eight investigations are held, and the demo shows them as they happened. Two had incomplete or pending evidence. In the third, both judges rejected a claim.
 
-Cases, feedback, free-form questions and policy search are left out because they need a database, a sign-in or live AI. Run the [full app](../README.md#quick-start) for those.
+Feedback, free-form questions and policy search are left out because they need a sign-in or live AI. Run the [full app](../README.md#quick-start) for those.
+
+## Follow the main path
+
+1. **Exceptions:** pick a purchase that did not match. Start with `TXN-104831`.
+2. **Transaction 360°:** read the evidence and see how the decision changed over time.
+3. **Investigation agent:** replay the recorded investigation, open its citations and accept the draft.
+4. **Cases:** submit as Maya, the assigned analyst, then approve as the independent reviewer.
+
+Case changes stay in memory and reset when the demo stops. The full app ties each role to a separate sign-in and stores events in PostgreSQL or Lakebase. Other pages are under **More**.
 
 ## How it works
 
-`server.py` replaces only the function that calls the Databricks API. Each request is looked up by a hash of its path and content. If the code, a prompt or a query changes, the lookup fails with an error instead of showing an answer that no longer matches.
+`server.py` replaces the function that calls the Databricks API, and `cases.py` replaces the case database connection. Each request is looked up by a hash of its path and content. If the code, a prompt or a query changes, the lookup fails with an error instead of showing an answer that no longer matches.
 
 ## Update the saved data
 

@@ -13,7 +13,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
-from threading import local
+from threading import Lock, local
 from types import SimpleNamespace
 import webbrowser
 
@@ -22,6 +22,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / 'prototype'))
 
 import agent
+from cases import Conflict, MemoryDesk
 from engine import Engine
 from executive import briefing, report
 from knowledge import Library, sql
@@ -66,6 +67,7 @@ class Demo:
         self.args = SimpleNamespace(profile=transport, warehouse='saved')
         self.recorded_at = recorded_at
         self.engine = Engine(self.args)
+        self.desk, self.opening = None, Lock()
 
     def snapshot(self):
         records = sql(self.transport, 'saved', (ROOT / 'prototype/snapshot.sql').read_text())
@@ -81,6 +83,21 @@ class Demo:
                                  lambda: self.engine.execute(dict(run=run)),
                                  lambda: Library(self.transport, 'saved'), GOAL, body.get('simulate') is True)
 
+    def cases(self, body):
+        body = dict(body)
+        user = body.pop('user', None)
+        if user not in ('jordan', 'maya', 'checker') or body.get('source', 'demo') != 'demo':
+            raise ValueError('Choose a demo role.')
+        if any(type(v) not in (str, int) for v in body.values()):
+            raise ValueError('Check the form and try again.')
+        with self.opening:
+            if self.desk is None:
+                desk = MemoryDesk()
+                desk.perform('jordan', dict(op='import'), self.engine.execute(dict(run=1)))
+                self.desk = desk
+        replay = self.engine.execute(dict(run=body.get('run'))) if body.get('op') == 'import' else None
+        return self.desk.perform(user, body, replay)
+
     def executive(self, body):
         if type(body['run']) is not int or body['run'] not in (1, 2, 3):
             raise ValueError('Select run 1, 2 or 3')
@@ -95,7 +112,8 @@ class Demo:
             state.missing = False
         actions = {'snapshot': lambda: self.snapshot(), 'timeline': lambda: timeline(self.args, body),
                    'engine': lambda: self.engine.execute(body), 'scale': lambda: metrics(self.args),
-                   'executive': lambda: self.executive(body), 'investigate': lambda: self.investigate(body)}
+                   'executive': lambda: self.executive(body), 'investigate': lambda: self.investigate(body),
+                   'cases': lambda: self.cases(body)}
         if name not in actions:
             raise LookupError('Not part of the offline demo.')
         if name == 'timeline' and body.get('ref') not in STORY:
@@ -115,7 +133,7 @@ def page():
     html = (ROOT / 'prototype/index.html').read_text()
     for old, new in [('<script src="governance.js"></script><script src="archive.js"></script>',
                       '<script src="demo.js"></script><script src="quality.js"></script><script src="agent.js"></script>'),
-                     ('<script src="operations.js"></script>', ''), ('<script src="manage.js"></script>', ''),
+                     ('<script src="manage.js"></script>', ''),
                      ('Synthetic issuer demo', 'Offline demo · Saved synthetic data')]:
         if html.count(old) != 1:
             raise RuntimeError('index.html changed. Update page() in demo/server.py.')
@@ -124,7 +142,7 @@ def page():
 
 
 ASSETS = {'demo.js': HERE, 'quality.js': ROOT / 'hosted',
-          **{n: ROOT / 'prototype' for n in ('agent.js', 'engine.js', 'executive.js', 'fraud.js', 'panel.js',
+          **{n: ROOT / 'prototype' for n in ('agent.js', 'engine.js', 'executive.js', 'fraud.js', 'operations.js', 'panel.js',
                                              'scale.js', 'timeline.js')}}
 
 
@@ -151,6 +169,10 @@ def handler(demo, port):
                 self.send(demo.action(self.path.removeprefix('/api/'), body))
             except LookupError as exc:  # Includes KeyError, for a missing field.
                 self.send(dict(error=str(exc)), status=404)
+            except PermissionError as exc:
+                self.send(dict(error=str(exc)), status=403)
+            except Conflict as exc:
+                self.send(dict(error=str(exc)), status=409)
             except (ValueError, TypeError) as exc:
                 self.send(dict(error=str(exc)), status=400)
             except Missing as exc:

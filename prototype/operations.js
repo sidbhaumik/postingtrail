@@ -9,7 +9,7 @@ const ops=(()=>{
  const due=c=>Math.ceil((Date.parse(c.due)-Date.now())/60000)
  const time=c=>c.status==='Closed'?'Closed':due(c)<=0?tag(-due(c)+'m overdue','bad'):tag(due(c)+'m left',atRisk(c)?'warn':'good')
  async function api(body){
-  const res=await fetch('/api/cases',{method:'POST',headers:{'Content-Type':'application/json',...(window.hosted?{}:{'X-Ops-Key':sessionStorage.getItem(token)||''})},body:JSON.stringify({...body,source:scale?"scale":"demo"})})
+  const res=await fetch('/api/cases',{method:'POST',headers:{'Content-Type':'application/json',...(window.hosted?{}:{'X-Ops-Key':sessionStorage.getItem(token)||''})},body:JSON.stringify({...(window.demo?{user:demo.user}:{}),...body,source:scale?"scale":"demo"})})
   const data=await res.json()
   if(!res.ok)throw Error(data.error)
   return data
@@ -18,7 +18,7 @@ const ops=(()=>{
   if(pending){[target,r]=pending;pending=null}
   ref=target;selectedRun=r;clearTimeout(timer)
   const ticket=++serial
-  view.innerHTML='<h1>Case operations</h1><p>Loading PostgreSQL queue…</p>'
+  view.innerHTML='<h1>Case operations</h1><p>Loading cases…</p>'
   try{
    const next=await api({op:'list',ref:target})
    if(page!==9||ticket!==serial)return
@@ -94,7 +94,7 @@ const ops=(()=>{
    <p>${c.policy?esc(c.policy)+' · '+c.slaMinutes+' min · '+esc(c.routing)+' at opening · Opening gap '+money(c.openingGap):'Original SLA retained'} · ${c.status==='Closed'?'Closed':atRisk(c)?'Due soon':'Deadline '+local(c.due)}</p>
    ${c.reason?'<p>Submitted by '+esc(c.maker)+' · '+esc(c.reason)+'</p>':''}
    ${available?`<form style="display:block" onsubmit="event.preventDefault();if(event.submitter)ops.act(event.submitter.value,this)">
-   ${window.cloudCases&&own&&c.status==='Open'&&!scale?caseAgent.offer(c):''}
+   ${(window.cloudCases||window.demo)&&own&&c.status==='Open'&&!scale?caseAgent.offer(c):''}
    <input style="width:100%" name=note placeholder="Investigation note or decision reason" required maxlength=1000>
    <input style="width:100%;margin:10px 0" name=evidence maxlength=200 placeholder="Supporting record or ticket ID · required for submission">
    <div class=row>${own?button('note','Add note'):''}
@@ -176,13 +176,14 @@ const ops=(()=>{
   const analyst=state.analyst
   const visible=sets[filter].filter(c=>c.ref.toUpperCase().includes(term))
   if(offset>=visible.length)offset=0
-  view.innerHTML=`<section><div><h1>Case operations</h1><p>${window.cloudCases?'Lakebase':'PostgreSQL'} · ${esc(state.user)} · ${analyst?'Analyst':state.checker?'Checker':'Reader'} · ${scale?'90-day history':'Issuer replay'}</p></div>
-   <div class=row>${window.cloudCases&&!selected?'<button onclick="ops.rules()">Workflow policies</button><button onclick="ops.lab()">Simulation lab</button>':''}<button onclick="ops.toggle()">${scale?"Show replay":"Show history"}</button><button onclick="ops.refresh()">Refresh</button>${window.hosted||state.user==='reader'?'':`<button onclick="sessionStorage.removeItem('rq-ops');location.reload()">Sign out</button>`}</div></section>
-   <div class=stats>${metrics.map(([k,n,sub])=>`<div class=box>${k}<b>${n}</b><small>${sub}</small></div>`).join('')}</div>
+  view.innerHTML=`<section><div><h1>Case operations</h1><p>${window.demo?'Kept in memory · Resets when the demo stops':window.cloudCases?'Lakebase':'PostgreSQL'} · ${esc(state.user)} · ${analyst?'Analyst':state.checker?'Checker':'Reader'} · ${scale?'90-day history':'Issuer replay'}</p></div>
+   <div class=row>${window.cloudCases&&!selected?'<button onclick="ops.rules()">Workflow policies</button><button onclick="ops.lab()">Simulation lab</button>':''}${window.demo?'':`<button onclick="ops.toggle()">${scale?"Show replay":"Show history"}</button>`}<button onclick="ops.refresh()">Refresh</button>${window.hosted||state.user==='reader'?'':`<button onclick="sessionStorage.removeItem('rq-ops');location.reload()">Sign out</button>`}</div></section>
+   ${selected?'<p role=status id=caseNotice></p>':`<div class=stats>${metrics.map(([k,n,sub])=>`<div class=box>${k}<b>${n}</b><small>${sub}</small></div>`).join('')}</div>`}
    ${state.checker&&!selected?supervisor(active,closed,sets['Due soon']):''}
-   <div class=box><section><b>Active workload　${Object.entries(state.workload).map(([n,v])=>esc(n)+' · '+v).join('　')}</b>
+   ${selected?'':`<div class=box><section><b>Active workload　${Object.entries(state.workload).map(([n,v])=>esc(n)+' · '+v).join('　')}</b>
    ${scale?'<b>90-day history</b>':analyst?`<div class=row><select aria-label="Import run" onchange="ops.choose(+this.value)">${[1,2,3].map(i=>`<option value="${i}" ${i===selectedRun?'selected':''}>Run 0${i}</option>`).join('')}</select><button class=primary onclick="ops.act('import')">Sync exceptions</button></div>`:'<small>Analysts sync new exceptions.</small>'}</section>
-   <small>${scale?(window.cloudCases?'Historical exceptions synchronize when an analyst opens this queue.':'History syncs on workbench load. Changed decisions reopen active reviews.'):'Default rules only · Sync updates all active cases. Newer evidence returns pending reviews to the analyst.'}</small><p role=status id=caseNotice></p></div>
+   <small>${scale?(window.cloudCases?'Historical exceptions synchronize when an analyst opens this queue.':'History syncs on workbench load. Changed decisions reopen active reviews.'):'Default rules only · Sync updates all active cases. Newer evidence returns pending reviews to the analyst.'}</small><p role=status id=caseNotice></p></div>`}
+   ${window.demo?demo.roles(selected):''}
    ${selected?detail(selected):`<div class=box>${ref?'<p>No case for '+esc(ref)+' yet.</p>':''}
     <section><h2>Work queue</h2><form onsubmit="event.preventDefault();ops.find(this.elements.reference.value)">
     <input type=search name=reference maxlength=55 aria-label="Case reference" placeholder="Find reference"><button>Search</button>

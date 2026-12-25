@@ -83,10 +83,43 @@ class DemoTests(unittest.TestCase):
                 self.assertEqual((result['packet']['ref'], result['packet']['run']), (ref, run))
                 self.assertNotEqual(result['state'], 'fallback')
 
+    def case(self, user, ref='TXN-104831', status=200, **body):
+        code, result = self.call('POST', '/api/cases', dict(user=user, source='demo', **body, **({'ref': ref} if body['op'] != 'list' else {})))
+        self.assertEqual(code, status, result)
+        return {c['ref']: c for c in result['cases']}[ref] if code == 200 else result
+
+    def test_case_needs_an_independent_reviewer(self):
+        self.server.RequestHandlerClass = server.handler(server.Demo(server.Replay(), 0), self.port)
+        case = self.case('maya', op='list')
+        self.assertEqual((case['owner'], case['status'], case['version']), ('maya', 'Open', 1))
+        form = dict(version=1, note='Both postings checked', evidence='PO-1', reason='Duplicate reviewed')
+        self.case('jordan', status=403, op='submit', **form)
+        self.case('checker', status=403, op='submit', **form)
+        self.assertEqual(self.case('maya', op='submit', **form)['status'], 'Review')
+        self.case('maya', status=403, op='approve', version=2, note='Mine')
+        self.case('checker', status=409, op='approve', version=1, note='Stale')
+        closed = self.case('checker', op='approve', version=2, note='Agreed')
+        self.assertEqual([e['action'] for e in closed['events']], ['Opened', 'Submit', 'Approve'])
+        self.case('checker', status=400, op='return', version=3, note='Too late')
+
+    def test_later_run_refreshes_a_case(self):
+        self.server.RequestHandlerClass = server.handler(server.Demo(server.Replay(), 0), self.port)
+        ref = 'TXN-104829'
+        self.assertEqual(self.case('jordan', ref, op='list')['result'], 'Blocked')
+        self.case('jordan', ref, 400, op='submit', version=1, note='x', evidence='y', reason='Feed restored')
+        case = self.case('jordan', ref, op='import', run=3)
+        self.assertTrue(case['matched'])
+        self.assertEqual(case['events'][0]['state']['result'], 'Blocked')
+
+    def test_bad_case_requests(self):
+        for body in ({}, dict(user='admin', op='list'), dict(user='maya', op='list', source='scale'),
+                     dict(user='maya', op='note', ref='TXN-104831', version=1, note=['x'])):
+            self.assertEqual(self.call('POST', '/api/cases', body)[0], 400, body)
+
     def test_unrecorded_choices_are_refused(self):
         for body in (dict(ref='TXN-104830', run=1, question=GOAL), dict(ref='TXN-104831', run=1, question='Else'), {}):
             self.assertEqual(self.call('POST', '/api/investigate', body)[0], 404)
-        self.assertEqual(self.call('POST', '/api/cases', {})[0], 404)
+        self.assertEqual(self.call('POST', '/api/knowledge', {})[0], 404)
         self.assertEqual(self.call('POST', '/api/executive', dict(run=9))[0], 400)
 
     def test_stale_recording_is_an_error(self):

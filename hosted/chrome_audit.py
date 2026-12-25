@@ -59,7 +59,7 @@ def capture(name):
           if(visible('#archiveFilters input').some(e=>e.clientWidth<150))flags.push('narrow history filter')
           const clipped=visible('.stats b,button,input,select').filter(e=>e.scrollWidth>e.clientWidth+3)
           if(clipped.length)flags.push('clipped '+clipped.map(e=>e.tagName+' '+e.className+' '+e.scrollWidth+'/'+e.clientWidth).join(','))
-          if(innerWidth>760&&document.querySelector('aside button:last-of-type')?.getBoundingClientRect().bottom>innerHeight)flags.push('navigation below fold')
+          if(innerWidth>760&&document.querySelector('aside details')?.getBoundingClientRect().bottom>innerHeight)flags.push('navigation below fold')
           const unnamed=visible('input,select,textarea').filter(e=>!e.labels?.length&&!e.getAttribute('aria-label')&&!e.getAttribute('aria-labelledby'))
           if(unnamed.length)flags.push('unnamed '+unnamed.length)
           return flags
@@ -86,6 +86,8 @@ with sync_playwright() as pw:
         page.locator('aside button').first.press('Escape')
         assert not page.locator('aside').is_visible()
         menu.click()
+        if not page.locator('aside details[open]').count():
+            page.locator('aside summary').click()
         page.locator('aside').get_by_role('button',name='Data health',exact=True).click()
         page.get_by_text('Posting delivery controls',exact=True).wait_for(timeout=180000)
         assert not page.locator('aside').is_visible()
@@ -96,6 +98,7 @@ with sync_playwright() as pw:
         for label in ['Library','Ingestion','Semantic search','Evaluation']:
             page.locator('article').get_by_role('button',name=label,exact=True).click()
             capture('local-'+label.split()[0])
+        page.locator('aside details:not([open]) summary').click() if page.locator('aside details:not([open])').count() else None
         page.locator('aside').get_by_role('button',name='Access & audit').click()
         capture('local-access')
         browser.close()
@@ -106,6 +109,9 @@ with sync_playwright() as pw:
     def click(label):
         page.get_by_role('button',name=label,exact=True).first.click()
     def nav(label):
+        target=page.locator('aside').get_by_role('button',name=label,exact=True)
+        if not target.is_visible():
+            page.locator('aside summary').click()
         page.locator('aside').get_by_role('button',name=label,exact=True).click()
     try:
         capture('access')

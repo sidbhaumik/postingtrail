@@ -2,11 +2,11 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const vm=require('node:vm')
-function application(){
+function application(hash='#access'){
  const node={setAttribute(){},lastChild:{},remove(){},insertAdjacentHTML(){}}
  const ctx=vm.createContext({window:{hosted:true,cloudCases:true},document:{getElementById:()=>node},
   nav:{querySelector:()=>node,querySelectorAll:()=>Array(14).fill(node),insertAdjacentHTML(){}},
-  location:{hash:'#access'},view:{},history:{replaceState(){}},scrollTo(){},AbortSignal,
+  location:{hash},view:{},history:{replaceState(){}},scrollTo(){},AbortSignal,
   governance:{open(){ctx.view.innerHTML='Access'}},console:{error(){}}})
  const run=code=>vm.runInContext(code,ctx)
  run(fs.readFileSync(__dirname+'/index.html','utf8').split('<script>').pop().split('</script>')[0])
@@ -57,3 +57,24 @@ test('hosted navigation marks one current workspace and excludes local Knowledge
  assert.match(html,/aria-current="page" onclick="go\(13\)"/)
  assert.doesNotMatch(html,/onclick="go\(7\)"/)
 })
+
+const menus={
+ 'team app':[{hosted:true,cloudCases:true},[3,4,16,9]],
+ 'read-only app':[{hosted:true},[3,4,5]],
+ 'local app':[{},[3,4,5,9]],
+ 'offline demo':[{hosted:true,demo:{hidden:[5,7,12,13,14]}},[3,4,16,9]]
+}
+for(const [name,[flags,path]] of Object.entries(menus))test('main path in the '+name,()=>{
+ const {ctx,run}=application()
+ delete ctx.window.hosted;delete ctx.window.cloudCases
+ Object.assign(ctx.window,flags)
+ ctx.demo=flags.demo
+ run('snapshots=[[]];page=11;scaleDesk={open(){}};draw()')
+ const [main,more]=ctx.nav.innerHTML.split('<details')
+ const targets=html=>[...html.matchAll(/onclick="(?:snapshots\?fraudDesk.example\(\):)?go\((\d+)\)/g)].map(m=>+m[1])
+ assert.deepEqual(targets(main),path)
+ assert.equal(targets(more).some(i=>path.includes(i)),false)
+ assert.match(more,/^ open/)
+ for(const hidden of flags.demo?.hidden||[])assert.equal(targets(more).includes(hidden),false)
+})
+test('the app opens on Exceptions',()=>assert.equal(application('').run('page'),3))

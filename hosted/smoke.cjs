@@ -10,7 +10,7 @@ const assert=require('node:assert/strict')
   p.on('pageerror',e=>errors.push(e.message))
   const origin='http://127.0.0.1:8770'
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
-  await p.goto(origin)
+  await p.goto(origin+'/#access')
   await p.getByText('Workspace access unavailable').waitFor()
   await p.setExtraHTTPHeaders({'X-Forwarded-User':'demo-reader','X-Forwarded-Access-Token':'fixture-only'})
   await p.reload()

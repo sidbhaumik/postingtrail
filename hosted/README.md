@@ -81,6 +81,7 @@ python -B hosted/verify.py "$stage"
 
 Grant each participant app access separately. App management permission does not confer a case role. Unmapped accounts cannot read or mutate cases. Assigned roles can see both synthetic queues including case amounts and notes through the application. Access to full Gold evidence and Copilot is still governed by that user's workspace privileges. The checker does not need direct database access. The hosted app ignores local role launchers. One account cannot have both roles. Separate people, rather than two accounts controlled by the same person, are needed for organizational independence.
 
+- The app opens on **Exceptions**, which starts the SQL warehouse if it is stopped. **More → Workspace access** shows the signed-in role.
 - **Cases** opens the issuer replay. Sync exceptions uses the selected warehouse run with default rules. A newer run refreshes open cases and invalidates outstanding reviews. Older runs and closed cases are skipped.
 - **Show history** opens the separate 90-day queue. The first analyst visit per process verifies the immutable Gold benchmark before importing exceptions. The S90 prefix isolates overlapping references. Automatic assignment balances open workload within each queue. Repeated imports preserve existing events.
 - **Investigation** supports reference search, filters, notes, supporting record IDs and evidence drill-through. Submit an eligible open item with a note, evidence reference and resolution code. Blocked and pending items require updated evidence. Only the assigned analyst can submit.
@@ -220,7 +221,7 @@ Amounts are integer cents. The example issuer earns 150 basis points on adjusted
 
 ### Fraud intelligence demo
 
-Open #fraud or choose Fraud intelligence in the sidebar. Shared device demo focuses on TXN-104831. The browser uses the same authenticated Gold snapshot as Transaction 360°, scoped to a single run. Select a graph node to inspect the associated purchases. Pivot to another purchase or open its 360° evidence. Search accepts a purchase reference, customer alias, numeric customer, merchant, account or card ID, card ending or merchant name.
+Open #fraud or choose **More → Fraud intelligence** in the sidebar. Shared device demo focuses on TXN-104831. The browser uses the same authenticated Gold snapshot as Transaction 360°, scoped to a single run. Select a graph node to inspect the associated purchases. Pivot to another purchase or open its 360° evidence. Search accepts a purchase reference, customer alias, numeric customer, merchant, account or card ID, card ending or merchant name.
 
 The selected purchase and earlier authorization timestamps in this 120-purchase replay define the available history. Customer, account, card and merchant links use exact issuer IDs. Shared names and card suffixes are search aids only. The replay has no device telemetry. A switchable exercise assigns SIM-07 to TXN-104900, TXN-104918, TXN-104917 and TXN-104831. At the last transaction, four customers share the simulated device within 30 minutes. Change to 10 minutes to see two events in the window. Disable device simulation to remove the device evidence and related indicators.
 

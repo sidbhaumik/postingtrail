@@ -117,7 +117,7 @@ const recon=(()=>{
    ${shown.map(g=>`<tr><td><details><summary>${esc(g.ref)}</summary><p>Account ${esc(g.account)} · ${esc(g.batch)}</p>
     <p>${esc(g.reasons.join(' · '))} · ${g.age} min past cutoff</p>
     ${[...g.clearing,...g.posting].map(r=>`<p>${esc(r.clearing_id||r.posting_id)} · ${money(r.amount_cents)}${r.reversal_of?' ↩ '+esc(r.reversal_of):''}</p>`).join('')}
-    ${examples?'':`<button onclick="recon.inspect(${groups.indexOf(g)})">Open Gold evidence</button> <button ${window.hosted&&!window.cloudCases?'hidden':''} onclick="recon.caseFor(${groups.indexOf(g)})">Case operations</button>`}</details></td>
+    ${examples?'':`<button onclick="recon.inspect(${groups.indexOf(g)})">Open Gold evidence</button> <button ${!hasCases()?'hidden':''} onclick="recon.caseFor(${groups.indexOf(g)})">Case operations</button>`}</details></td>
     <td>${g.priority?tag('P'+g.priority,['','bad','warn',''][g.priority]):'—'}</td><td>${tag(g.result,g.matched?'good':'')}</td><td>${money(g.cleared)}</td><td>${money(g.posted)}</td><td>${money(g.delta)}</td></tr>`).join('')}</table>
    ${shown.length?'':'<p>No groups in this filter.</p>'}</div>`
  }
