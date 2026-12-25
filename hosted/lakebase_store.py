@@ -15,7 +15,7 @@ else:
     from cloud_cases import OPS
 
 ACTIONS = {'quality':{'read'},'rating':{'read'},'cases':OPS,'archive': {'list','detail','ask','summary'},
-           'scale': {'read'}, 'engine': {'read'}, 'executive': {'read'},
+           'timeline': {'read'}, 'scale': {'read'}, 'engine': {'read'}, 'executive': {'read'},
            'snapshot': {'read'}, 'search': {'read'}, 'investigate': {'read'}}
 DDL = """
 CREATE TABLE IF NOT EXISTS activity (

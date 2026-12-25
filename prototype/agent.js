@@ -40,7 +40,7 @@ const caseAgent=(()=>{
    <p>${esc(p.goal)}</p>
    ${p.ready?'':'<p>Transfer disabled. Check source completeness, posting status, model availability and policy citations. All claims require support from both judges.</p>'}
    ${data.claims.map((c,i)=>`<div class=line><p>${esc(c.text)}</p>${aiQuality.verdict(data.semantic,i)}${c.sources.map(k=>detail(k,data.evidence[k])).join('')}</div>`).join('')}
-   ${p.ready?`<label><input type=checkbox onchange="caseAgent.ack(this.checked)" ${active.reviewed?'checked':''}> I reviewed the evidence and draft</label>
+   ${p.ready&&window.demo?'<p>In the full app, an analyst reviews this draft, then a separate checker approves the case.</p>':p.ready?`<label><input type=checkbox onchange="caseAgent.ack(this.checked)" ${active.reviewed?'checked':''}> I reviewed the evidence and draft</label>
    <button id=agentHandoff class=primary ${active.reviewed?'':'disabled'} onclick="caseAgent.handoff()">Review in Cases →</button>
    <p>Only an owned open case on the same run can accept the draft. Submission and checker approval remain separate.</p>`:''}
    <details><summary>All source records and policies</summary>${Object.entries(data.evidence).map(([k,v])=>detail(k,v)).join('')}</details></div>`
@@ -48,17 +48,17 @@ const caseAgent=(()=>{
  function render(){
   initialized=true
   const rows=records(run),x=rows[selected],a=matches(x)?active:null
-  view.innerHTML=`<section><div><h1>Investigation agent</h1><p>Databricks Gold · Synthetic issuer replay · Read only</p></div>
+  view.innerHTML=`<section><div><h1>Investigation agent</h1><p>${window.demo?'Recorded AI runs':'Databricks Gold'} · Synthetic issuer replay · Read only</p></div>
     <button onclick="go(4,selected)">Transaction 360°</button></section>
    <div class=box><div class=row><select aria-label="Agent purchase" onchange="go(16,+this.value)">
    ${rows.map((r,i)=>`<option value="${i}" ${i===selected?'selected':''}>${esc(r.purchase_ref)} · ${esc(r.merchant_name)} · ${money(r.cents)}</option>`).join('')}</select>
    <select aria-label="Agent run" onchange="change(this.value)">${times.map((t,i)=>`<option value="${i}" ${i===run?'selected':''}>Run 0${i+1} · ${t} CT</option>`).join('')}</select>
    <button onclick="load()">Refresh snapshot</button></div>
    <form style="display:block" onsubmit="event.preventDefault();caseAgent.start(this)">
-   <p><select name=goal aria-label="Investigation objective" style="width:100%">${goals.map(g=>`<option ${g===a?.question?'selected':''}>${esc(g)}</option>`).join('')}</select></p>
+   <p><select name=goal aria-label="Investigation objective" style="width:100%">${(window.demo?[demo.goal]:goals).map(g=>`<option ${g===a?.question?'selected':''}>${esc(g)}</option>`).join('')}</select></p>
    <label><input type=checkbox name=simulate ${a?.simulate?'checked':''}> Include simulated device evidence</label>
-   <button class=primary ${active?.pending?'disabled':''}>Run investigation</button></form>
-   <small>Checks issuer records, related activity, matching and policy. Sends selected evidence to Databricks models with two additional judgments per claim.</small></div>
+   <button class=primary ${active?.pending||window.demo&&!demo.has(x)?'disabled':''}>${window.demo?'Replay investigation':'Run investigation'}</button></form>
+   <small>${window.demo?'Checks issuer records, related activity, matching and policy, using recorded model replies.':'Checks issuer records, related activity, matching and policy. Sends selected evidence to Databricks models with two additional judgments per claim.'}</small></div>${window.demo?demo.runs(x):''}
    ${active?.pending?`<div class=box role=status>Investigating ${esc(active.ref)} · Run ${active.run} · Collecting records and checking citations…</div>`:''}
    ${a?.error?`<p role=alert>${esc(a.error)}</p>`:''}${a?.data?report(a.data):''}`
  }

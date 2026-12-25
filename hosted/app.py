@@ -16,6 +16,7 @@ from lakebase_store import Activity
 from cloud_cases import CloudDesk, OPS
 from operations import Conflict
 from archive import Archive
+from timeline import timeline
 from copilot import investigate, TRACE
 from grounding import assess
 import quality
@@ -28,8 +29,8 @@ from knowledge import Library, sql
 from scale_metrics import metrics
 
 ROOT=Path(__file__).parent
-ASSETS={'index.html','agent.js','engine.js','fraud.js','panel.js','archive.js','executive.js','scale.js','workspace.js'}
-READS={'archive','scale','engine','executive','investigate','search'}
+ASSETS={'index.html','agent.js','engine.js','fraud.js','timeline.js','panel.js','archive.js','executive.js','scale.js','workspace.js'}
+READS={'archive','timeline','scale','engine','executive','investigate','search'}
 activity=Activity() if os.getenv('RECONIQ_ACTIVITY')=='enabled' else None
 
 
@@ -132,6 +133,8 @@ def read(action,body,token,name=None):
         if desk and desk.role(name)!='reader':
             data.update(queue=True,hosted=True)
         return data
+    if action=='timeline':
+        return timeline(args,body)
     if action=='scale':
         return metrics(args)
     if action=='engine':

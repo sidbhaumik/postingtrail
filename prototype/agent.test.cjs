@@ -7,7 +7,7 @@ function setup(ready){
  const packet={ref:row.purchase_ref,run:1,ready,id:'abc',flags:[],links:{},steps:[]}
  const data={packet,evidence:{policy:'OPS-206 · test'},claims:[{text:'Inspect records.',sources:['policy']}]}
  const jumps=[]
- const ctx={AbortSignal,records:()=>[row],revisionId:'a',run:0,page:16,selected:0,times:['test'],
+ const ctx={window:{},AbortSignal,records:()=>[row],revisionId:'a',run:0,page:16,selected:0,times:['test'],
   esc:String,money:String,tag:String,view:{},document:{getElementById:()=>({})},
   aiQuality:{verdict:()=>''},ops:{jump:(...args)=>jumps.push(args)},
   fetch:async()=>({ok:true,json:async()=>data})}
