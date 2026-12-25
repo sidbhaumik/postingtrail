@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const vm=require('node:vm')
 function application(){
- const node={lastChild:{},remove(){},insertAdjacentHTML(){}}
+ const node={setAttribute(){},lastChild:{},remove(){},insertAdjacentHTML(){}}
  const ctx=vm.createContext({window:{hosted:true,cloudCases:true},document:{getElementById:()=>node},
   nav:{querySelector:()=>node,querySelectorAll:()=>Array(14).fill(node),insertAdjacentHTML(){}},
   location:{hash:'#access'},view:{},history:{replaceState(){}},scrollTo(){},AbortSignal,
@@ -47,4 +47,13 @@ test('executive drill-down reuses only a matching revision',async()=>{
  await run('executive.transaction(0)')
  assert.equal(calls,2)
  assert.match(ctx.view.innerHTML,/Retry/)
+})
+test('hosted navigation marks one current workspace and excludes local Knowledge',()=>{
+ const {ctx,run}=application()
+ run('go(13)')
+ const html=ctx.nav.innerHTML
+ assert.equal(html.match(/<button /g).length,16)
+ assert.equal(html.match(/aria-current="page"/g).length,1)
+ assert.match(html,/aria-current="page" onclick="go\(13\)"/)
+ assert.doesNotMatch(html,/onclick="go\(7\)"/)
 })

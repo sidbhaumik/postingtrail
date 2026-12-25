@@ -58,3 +58,5 @@ flowchart LR
 Use the same mix of resolved exceptions for both workflows. Record median minutes from assignment to complete evidence, analyst SQL support requests per case, and returns for missing information per submission. Have an independent reviewer check incorrect conclusions and omissions. Report sample size and counts alongside rates. Quantify savings only after measuring the baseline and reviewing error rates.
 
 The feature freeze covers this demo path. Restrict changes to defects, accessibility, reliability, security and rehearsal findings. Record audience feedback separately before prioritizing product work.
+
+See the [Chrome audit](chrome-audit.md) for workspace coverage and rerun instructions.
