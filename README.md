@@ -1,62 +1,127 @@
 # Reconiq
 
-[Customer discovery and market validation kit](docs/product/discovery/README.md)
+[![Reconiq checks](https://github.com/sidbhaumik/reconiq/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/sidbhaumik/reconiq/actions/workflows/checks.yml)
 
-Investigate issuer clearing and posting exceptions with synthetic data, Databricks SQL, evidence-linked explanations and versioned policy search.
+**Investigate card payment exceptions from the first unmatched record to independent review.** Reconiq brings authorization, clearing, posting and policy evidence together so issuer teams can investigate a purchase without reconstructing it across warehouse tables.
 
-**Demo release · Feature freeze** — [15-minute walkthrough, architecture and rehearsal checks](docs/product/demo.md) · [Hosted deployment](hosted/README.md)
+[Product overview (PDF)](docs/product/discovery/one-pager.pdf) · [Quick start](#quick-start) · [15-minute demo](docs/product/demo.md) · [Hosted deployment](hosted/README.md)
 
-1. Review the [issuer contract](docs/data-model/issuer.md) and [product requirements](docs/product/product-requirements.md).
-2. Create the [synthetic replay](data-generator/README.md) in a development workspace.
-3. Follow the [application guide](prototype/README.md) to index sample documents and run the local app.
+![Executive analytics showing 116 of 120 purchases matched, three ready for review and one pending in the synthetic issuer replay](docs/product/executive.jpg)
 
-For TXN-104829, inspect each snapshot in sequence. A missing delivery becomes a verified empty batch and then a corrected posting. Compare the evidence and policy behind each disposition.
+## Did the customer pay twice?
 
-Use synthetic data only. The local and hosted applications use a synthetic replay. It does not post financial transactions or establish customer impact.
+A $245 purchase clears once at Summit Outfitters. Two posting records each show $245. How should an analyst answer the customer?
 
-## Development checks
+1. **Trace the purchase.** Transaction 360° shows both posting references and whether the full batch arrived.
+2. **Check the procedure.** Policy `OPS-206` requires the analyst to preserve both references and ask payment operations to verify the link. The amounts alone cannot establish a duplicate charge.
+3. **Review the evidence.** The investigation agent drafts a cited explanation. If the AI judges disagree, the draft stays on hold. A separate human reviewer can return or approve the analyst’s submission.
 
-Run offline tests with Python 3.12 and Node.js.
+> **Demo release · Synthetic data only.** Reconiq does not move money or confirm customer impact. Development is focused on stabilization and [customer discovery](docs/product/discovery/README.md).
+
+## Quick start
+
+| Your goal | Start here |
+| --- | --- |
+| Explore without installing anything | Read the [demo walkthrough](docs/product/demo.md) and [two-account rehearsal](docs/product/rehearsal.md). |
+| Run tests without Databricks | Clone the repository below, then jump to [developer checks](#developer-checks). |
+| Investigate synthetic transactions locally | Follow steps 1–3. The web server runs on your machine and reads data from Databricks. |
+| Deploy for a team | Follow the [Databricks Apps guide](hosted/README.md) for identity, SQL permissions and Lakebase. |
+
+### 1. Clone the repository
+
+Use Git and a Bash or Zsh terminal. Run the remaining commands from the repository root.
 
 ```sh
-uv run --python 3.12 --with-requirements prototype/requirements.txt --with reportlab==5.1.3 python -m unittest discover -s prototype
-node --check prototype/manage.js
+git clone https://github.com/sidbhaumik/reconiq.git
+cd reconiq
 ```
 
-The workflow on push and pull request runs isolated tests without workspace credentials. Real Databricks calls and browser checks are separate. See the [management guide](prototype/README.md#management-workspace) for draft review and publication.
+### 2. Prepare the synthetic replay
 
-## Reconciliation Engine 2.0
+You need [uv](https://docs.astral.sh/uv/), Python 3.12, an authenticated Databricks CLI profile and a SQL warehouse ID. Use a development workspace with serverless Spark access and permission to create the schema and replay objects in `workspace.reconiq`. Compute can consume workspace quota.
 
-[Launch the rule simulator](http://127.0.0.1:8765/#engine) or [read the matching and controls guide](docs/product/engine-v2.md). The simulator uses independent Databricks clearing and posting feeds. A separate example set demonstrates split and combined transactions, reversals, duplicates and orphan postings.
+List your profiles, then replace both example values with your own. Keep the same terminal open for step 3.
 
-## Case operations
+```sh
+databricks auth profiles
+export DATABRICKS_CONFIG_PROFILE="YOUR_PROFILE"
+export RECONIQ_WAREHOUSE_ID="YOUR_WAREHOUSE_ID"
+```
 
-[Start the PostgreSQL case desk](docs/product/operations.md) for balanced assignment, independent resolution review, evidence history and SLA monitoring. [Open the running queue](http://127.0.0.1:8765/#cases).
+If the default replay already exists, skip generation and run the [validation query](data-generator/README.md#try-the-investigation-in-the-sql-editor). Otherwise, create it once.
 
-## Executive analytics
+```sh
+uv run --python 3.12 --with 'databricks-connect==17.3.*' data-generator/generate.py \
+  --profile "$DATABRICKS_CONFIG_PROFILE"
+```
 
-[Open the executive workspace](http://127.0.0.1:8765/#executive) to compare the three intraday Gold snapshots, inspect merchants and investigate overdue cases. [Metric definitions and briefing scope](docs/product/executive.md).
+Keep the defaults of **120 purchases and seed 42**. The local app reads three snapshots of those same purchases from `v1_n120_s42`. Larger benchmark datasets use a different path.
 
-## Databricks scale benchmark
+### 3. Start the local app
 
-[Deploy the on-demand Lakeflow Job](platform90/README.md) to replay 108,000 purchases in Spark, isolate invalid records, verify daily financial controls and test retry behavior. [View platform metrics](http://127.0.0.1:8765/#platform) after the verification run succeeds. The historical case queue is isolated from the three-run replay.
+Your profile needs warehouse access and read permission on the replay’s Gold and Silver objects. The first investigation needs no PostgreSQL database or model endpoint.
 
-## Historical investigations
+```sh
+uv run --python 3.12 --with-requirements prototype/requirements.txt prototype/server.py \
+  --profile "$DATABRICKS_CONFIG_PROFILE" \
+  --warehouse "$RECONIQ_WAREHOUSE_ID"
+```
 
-Open [90-day history](http://127.0.0.1:8765/#history) after the benchmark completes. Use the [case desk startup instructions](docs/product/operations.md) for PostgreSQL and role access. Without `--cases`, history uses the default rules and the queue is unavailable.
+Open [Reconiq on localhost](http://127.0.0.1:8765). Keep the server on a trusted machine because local requests share your CLI identity. Stop it with **Ctrl+C**.
 
-- Search by reference fragment or exact numeric account or merchant ID. Databricks returns 25 groups per page. Executive trends respect the current filters. Select a date to drill into its groups. Absolute differences sum the magnitude of each group’s cleared less posted amount, independently of net variance.
-- Open a reference for signed clearing and posting events. Copilot retrieves supplemental guidance as of the business date. Early dates can have no eligible policy. This dataset has no authorization, cardholder or merchant name records.
-- With cases enabled, the first history request per server and rule revision imports exceptions from the fixed 108,090-group benchmark. The default queue starts with 550 cases. References begin with `S90:`. SLA clocks start at import. Absolute differences of $500 or more get P1 and the rest get P2. Use **Show history** in Cases to switch queues.
-- A checker can publish new acceptance rules for splits, combined transactions and reversals with reposts. Historical decisions overlay immutable Gold results. Revisions persist in PostgreSQL. Changes to an active case’s decision return it to Open for review. Closed cases remain closed. Rule publication commits before synchronization, so reload history after an interruption to retry the import. Run one local server per database.
-- With Playwright and Chrome installed, run `node prototype/archive-smoke.cjs` against the running server with default rules. It exercises live reads, a model request and the case round trip. Add `--fixture` to intercept the historical and case APIs in the test browser. The application never substitutes fixture responses when the warehouse is unavailable.
+## Your first investigation
 
-## Security and governance
+Search for `TXN-104829`, press **Enter** and open the transaction. Use the run selector to compare the same purchase at three points in the day.
 
-[Access & audit](http://127.0.0.1:8765/#access) shows the current local roles and permissions. Start the [case desk](docs/product/operations.md) to enable PostgreSQL request logging. Checkers can review API outcomes. See [role rotation, audit boundaries and Databricks deployment checks](docs/product/governance.md).
+| Snapshot | What you should see | Assigned policy |
+| --- | --- | --- |
+| Run 01 | The posting manifest is missing. Delivery is unverified. | `DATA-204` |
+| Run 02 | The batch is verified and contains zero postings. | `OPS-203` |
+| Run 03 | The corrected delivery contains the posting. | `OPS-101` |
 
-## Databricks Apps
+Next, search for `TXN-104831` to investigate the two $245 candidates from the opening example.
 
-The [hosted release guide](hosted/README.md) covers user-authorized SQL and model access, the hosted Lakebase case desk, staging, testing and deployment. Use the allowlisted package only. Local case credentials and knowledge state must stay on the workstation.
+<details>
+<summary>Having trouble getting started?</summary>
 
-[Open cloud cases](https://reconiq-WORKSPACE_ID.aws.databricksapps.com/#cases) to investigate replay and historical exceptions. Workspace analysts record evidence and submit decisions. A separately mapped checker returns or approves them. See the [case deployment and validation guide](hosted/README.md#cloud-case-operations).
+- **Snapshot unavailable** — Confirm the CLI profile and warehouse belong to the same workspace. Run the [replay checks](data-generator/validate.sql) and verify you generated the default dataset. The app has no offline transaction fallback.
+- **Policy search or Copilot unavailable** — The assigned policy comes from the replay. Semantic search needs the [policy index](prototype/README.md#policy-knowledge-base), and generated answers need Model Serving access.
+- **Cases unavailable** — The basic command starts without a case database. Follow the [case desk setup](docs/product/operations.md) before starting with `--cases`.
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Seeded Spark replay] --> B[Delta tables and Gold views]
+    B --> C[Databricks SQL]
+    C --> D[Reconiq]
+    D --> E[Policy retrieval and Model Serving]
+    D --> F[Case workflow]
+    F --> G[Local PostgreSQL or hosted Lakebase]
+```
+
+The local server uses one CLI profile. The hosted app uses each user’s permissions for SQL and model calls, and the app identity for Lakebase. Deploy only the [staged package](hosted/README.md#package-and-test). Keep credentials and `prototype/.knowledge/` private.
+
+## Explore the project
+
+| Area | Guides |
+| --- | --- |
+| Data engineering | [Issuer data model](docs/data-model/issuer.md) · [Spark generator](data-generator/README.md) · [90-day benchmark](platform90/README.md) |
+| Reconciliation | [Matching and control totals](docs/product/engine-v2.md) · [Historical investigations](docs/product/history.md) · [Executive metrics](docs/product/executive.md) |
+| AI and policies | [Investigation Copilot](prototype/README.md#investigation-copilot) · [Local document publishing](prototype/README.md#management-workspace) · [Evaluation](prototype/README.md#evaluation) |
+| Case management | [Local setup and SLAs](docs/product/operations.md) · [Hosted case operations](hosted/README.md#cloud-case-operations) · [Access and audit](docs/product/governance.md) |
+| Product and validation | [Requirements](docs/product/product-requirements.md) · [Chrome audit](docs/product/chrome-audit.md) · [Discovery kit](docs/product/discovery/README.md) |
+
+## Developer checks
+
+Run these checks with uv, Python 3.12 and Node.js 20 or later. They require no Databricks credentials. The first run downloads dependencies.
+
+```sh
+uv run --python 3.12 --with-requirements prototype/requirements.txt --with reportlab==5.1.3 \
+  python -m unittest discover -s prototype
+node --test hosted/quality-ui.test.cjs prototype/*.test.cjs
+```
+
+The [CI workflow](.github/workflows/checks.yml) also runs PostgreSQL integration tests and verifies the hosted package. Live workspace and browser checks are separate.
