@@ -1,0 +1,34 @@
+bundle:
+  name: reconiq_corrections
+variables:
+  catalog:
+    default: workspace
+  schema:
+    default: reconiq
+targets:
+  demo:
+    default: true
+resources:
+  volumes:
+    landing:
+      catalog_name: ${var.catalog}
+      schema_name: ${var.schema}
+      name: corrections_landing
+      volume_type: MANAGED
+  jobs:
+    corrections:
+      name: Reconiq corrections
+      max_concurrent_runs: 1 # The pipeline allows one writer.
+      timeout_seconds: 2400
+      parameters:
+        - name: mode
+          default: process
+        - name: dataset # Names the tables and landing folder. The app reads "replay".
+          default: replay
+      tasks:
+        - task_key: apply_deliveries
+          notebook_task:
+            notebook_path: ./job.py
+            base_parameters:
+              prefix: ${var.catalog}.${var.schema}.corrections_{{job.parameters.dataset}}_
+              volume: /Volumes/${var.catalog}/${var.schema}/${resources.volumes.landing.name}/{{job.parameters.dataset}}

@@ -12,6 +12,7 @@ from scale_metrics import metrics
 from executive import report, briefing
 from governance import Audit, identity
 from archive import Archive
+from timeline import timeline
 from operations import Desk, Conflict
 from management import Workspace, LOCKED
 slots = BoundedSemaphore(2)
@@ -106,7 +107,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers.get('Origin') != 'http://'+host or
                 self.headers.get_content_type() != 'application/json'):
             return self.send_error(403)
-        if self.path not in ('/api/audit','/api/archive','/api/investigate','/api/search','/api/engine','/api/scale','/api/executive','/api/cases','/api/knowledge'):
+        if self.path not in ('/api/audit','/api/archive','/api/timeline','/api/investigate','/api/search','/api/engine','/api/scale','/api/executive','/api/cases','/api/knowledge'):
             return self.send_error(404)
         try:
             size = int(self.headers.get('Content-Length',0))
@@ -141,6 +142,18 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as exc:
                     print(type(exc).__name__,flush=True)
                     return self.reply(dict(error='Check warehouse and case database. Reload to verify saved rules.'),503)
+                finally:
+                    slots.release()
+            if self.path=='/api/timeline':
+                if not slots.acquire(blocking=False):
+                    return self.reply(dict(error='Busy. Retry shortly.'),429)
+                try:
+                    return self.reply(timeline(args,req))
+                except (ValueError,KeyError):
+                    return self.reply(dict(error='Invalid reference.'),400)
+                except Exception as exc:
+                    print(type(exc).__name__,flush=True)
+                    return self.reply(dict(error='Decision history unavailable.'),503)
                 finally:
                     slots.release()
             if self.path=='/api/scale':
@@ -272,7 +285,7 @@ class Handler(BaseHTTPRequestHandler):
                 print(type(exc).__name__,flush=True)
                 return self.send_error(503)
             mime = 'application/json'
-        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/fraud.js','/operations.js','/executive.js','/scale.js','/archive.js','/governance.js'):
+        elif self.path in ('/','/index.html','/panel.js','/manage.js','/engine.js','/fraud.js','/timeline.js','/operations.js','/executive.js','/scale.js','/archive.js','/governance.js'):
             name = self.path[1:] or 'index.html'
             data = (ROOT/name).read_bytes()
             mime = 'text/javascript' if name.endswith('.js') else 'text/html'

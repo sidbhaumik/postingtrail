@@ -4,7 +4,7 @@
 
 **Investigate card payment exceptions from the first unmatched record to independent review.** Reconiq brings authorization, clearing, posting and policy evidence together so issuer teams can investigate a purchase without reconstructing it across warehouse tables.
 
-[Product overview (PDF)](docs/product/discovery/one-pager.pdf) · [Quick start](#quick-start) · [15-minute demo](docs/product/demo.md) · [Hosted deployment](hosted/README.md)
+[Product overview (PDF)](docs/product/discovery/one-pager.pdf) · [Try it offline](#try-it-in-one-minute) · [Quick start](#quick-start) · [15-minute demo](docs/product/demo.md) · [Hosted deployment](hosted/README.md)
 
 ![Executive analytics showing 116 of 120 purchases matched, three ready for review and one pending in the synthetic issuer replay](docs/product/executive.jpg)
 
@@ -18,10 +18,23 @@ A $245 purchase clears once at Summit Outfitters. Two posting records each show 
 
 > **Demo release · Synthetic data only.** Reconiq does not move money or confirm customer impact. Development is focused on stabilization and [customer discovery](docs/product/discovery/README.md).
 
+## Try it in one minute
+
+No Databricks account, API key or packages needed. You need Git and Python 3.11 or later.
+
+```sh
+git clone https://github.com/sidbhaumik/reconiq.git
+cd reconiq
+python3 demo/server.py
+```
+
+Your browser opens at `http://localhost:8780`. The [offline demo](demo/README.md) runs Reconiq's own matching, reporting and validation code on saved Databricks results. AI answers are recordings of real runs.
+
 ## Quick start
 
 | Your goal | Start here |
 | --- | --- |
+| Try the app without Databricks | Run the [offline demo](#try-it-in-one-minute). |
 | Explore without installing anything | Read the [demo walkthrough](docs/product/demo.md) and [two-account rehearsal](docs/product/rehearsal.md). |
 | Run tests without Databricks | Clone the repository below, then jump to [developer checks](#developer-checks). |
 | Investigate synthetic transactions locally | Follow steps 1–3. The web server runs on your machine and reads data from Databricks. |
@@ -81,6 +94,8 @@ Search for `TXN-104829`, press **Enter** and open the transaction. Use the run s
 
 Next, search for `TXN-104831` to investigate the two $245 candidates from the opening example.
 
+**What we knew, and when** on the transaction page lists every decision made about a purchase, including those changed later by a late or corrected file. It covers `TXN-104829`, `TXN-104830`, `TXN-104831` and `TXN-104833`, and needs the [corrections demo](corrections/README.md#run-it-on-databricks). Without it, the rest of the page works as before.
+
 <details>
 <summary>Having trouble getting started?</summary>
 
@@ -96,6 +111,8 @@ Next, search for `TXN-104831` to investigate the two $245 candidates from the op
 flowchart LR
     A[Seeded Spark replay] --> B[Delta tables and Gold views]
     B --> C[Databricks SQL]
+    H[Late and corrected files] --> I[Decision history]
+    I --> C
     C --> D[Reconiq]
     D --> E[Policy retrieval and Model Serving]
     D --> F[Case workflow]
@@ -108,7 +125,7 @@ The local server uses one CLI profile. The hosted app uses each user’s permiss
 
 | Area | Guides |
 | --- | --- |
-| Data engineering | [Issuer data model](docs/data-model/issuer.md) · [Spark generator](data-generator/README.md) · [90-day benchmark](platform90/README.md) |
+| Data engineering | [Issuer data model](docs/data-model/issuer.md) · [Spark generator](data-generator/README.md) · [90-day benchmark](platform90/README.md) · [Late and corrected files](corrections/README.md) |
 | Reconciliation | [Matching and control totals](docs/product/engine-v2.md) · [Historical investigations](docs/product/history.md) · [Executive metrics](docs/product/executive.md) |
 | AI and policies | [Investigation Copilot](prototype/README.md#investigation-copilot) · [Local document publishing](prototype/README.md#management-workspace) · [Evaluation](prototype/README.md#evaluation) |
 | Case management | [Local setup and SLAs](docs/product/operations.md) · [Hosted case operations](hosted/README.md#cloud-case-operations) · [Access and audit](docs/product/governance.md) |

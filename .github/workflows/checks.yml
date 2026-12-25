@@ -22,7 +22,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pypdf==7.3.1 python-docx==1.2.0 reportlab==5.1.3 'psycopg[binary]==3.3.10'
       - run: python -m unittest discover -s prototype
-      - run: python prototype/regression.py && node --check hosted/risk.js && node --check hosted/quality.js && node --test hosted/quality-ui.test.cjs prototype/settlement-ui.test.cjs prototype/fraud.test.cjs prototype/agent.test.cjs prototype/readiness.test.cjs
+      - run: python prototype/regression.py && node --check hosted/risk.js && node --check hosted/quality.js && node --test hosted/quality-ui.test.cjs prototype/settlement-ui.test.cjs prototype/fraud.test.cjs prototype/agent.test.cjs prototype/readiness.test.cjs prototype/timeline.test.cjs
       - run: node --check prototype/manage.js && node --check prototype/panel.js && node --check prototype/engine.js && node --check prototype/engine-smoke.cjs
       - run: node --check prototype/operations.js && node --check prototype/cases-smoke.cjs
       - run: node --check prototype/executive.js && node --check prototype/executive-smoke.cjs
@@ -33,3 +33,35 @@ jobs:
       - run: python hosted/stage.py "$RUNNER_TEMP/reconiq" && python -m compileall -q "$RUNNER_TEMP/reconiq"
       - run: python hosted/stage.py --lakebase projects/test/branches/production/endpoints/primary --analyst analyst@example.test --checker checker@example.test "$RUNNER_TEMP/reconiq-ops" && python -m compileall -q "$RUNNER_TEMP/reconiq-ops"
       - run: python -m pip install -r hosted/requirements.txt && python hosted/verify.py "$RUNNER_TEMP/reconiq-ops"
+  demo:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.14']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: node --check demo/demo.js
+      - run: python -m unittest test_demo
+        working-directory: demo
+  corrections:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [test_rules, test_story, test_retry, test_order.Order.test_shuffle_one, test_order.Order.test_shuffle_two]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: python -m pip install -r corrections/requirements-test.txt
+      - run: python -m py_compile corrections/*.py
+      - run: python -m unittest ${{ matrix.suite }}
+        working-directory: corrections/tests
