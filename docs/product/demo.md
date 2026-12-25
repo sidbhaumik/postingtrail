@@ -60,3 +60,17 @@ Use the same mix of resolved exceptions for both workflows. Record median minute
 The feature freeze covers this demo path. Restrict changes to defects, accessibility, reliability, security and rehearsal findings. Record audience feedback separately before prioritizing product work.
 
 See the [Chrome audit](chrome-audit.md) for workspace coverage and rerun instructions.
+
+## Two-account handoff
+
+At minute 10, pause on the evidence and say “We have two possible postings for one purchase. What would you need to see before telling the customer they paid twice?”
+
+- **Analyst** — Show OPS-206 and both $245 candidates. If the agent holds the draft, show the cited evidence and review status. Leave the draft in place. Explain that a human still needs to verify the ledger.
+- **Checker** — In the separate session, confirm Case checker in Workspace access. Open Cases, filter to Closed and select TXN-104831. Confirm Run 01 and read the final four actions aloud. Submit, Return, Submit, Approve. Explain what changed after the return without sharing private notes.
+- **Analyst** — Return to Run 03 for settlement. Explain that the $5 cash difference and $2 ledger imbalance belong to the batch. Neither determines whether this customer paid twice.
+
+If the checker session expires, use the historical audit for continuity and record the independent check as pending. Keep the timer running through the switch.
+
+### Technical rehearsal record
+
+The hosted analyst preflight verified the 108-claim inventory, three replay runs, OPS-206, settlement controls and the closed case history. One Run 01 investigation with simulation off took 4.51 seconds and held the draft for inspection. This is a single observation. The checker session and elapsed presenter time remain unverified.
