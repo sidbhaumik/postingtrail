@@ -1,16 +1,23 @@
-# PostingTrail
+<h1 align="center"><img src="docs/product/header.svg" alt="PostingTrail: a $245 purchase with two postings is ambiguous until a later correction withdraws one, and both decisions are kept" width="100%"></h1>
 
-[![PostingTrail checks](https://github.com/sidbhaumik/postingtrail/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/sidbhaumik/postingtrail/actions/workflows/checks.yml)
+<p align="center">
+  <b>Investigate card payment exceptions, from the first unmatched record to an independent review.</b><br>
+  Authorization, clearing, posting and policy evidence in one place, built on Databricks.
+</p>
 
-**Investigate card payment exceptions from the first unmatched record to independent review.** PostingTrail brings authorization, clearing, posting and policy evidence together so issuer teams can investigate a purchase without reconstructing it across warehouse tables.
+<p align="center">
+  <a href="https://github.com/sidbhaumik/postingtrail/actions/workflows/checks.yml"><img src="https://github.com/sidbhaumik/postingtrail/actions/workflows/checks.yml/badge.svg?branch=main" alt="PostingTrail checks"></a>
+</p>
 
-[Watch the demo](#see-it-work) · [Try it offline](#try-it-in-one-minute) · [Quick start](#quick-start) · [15-minute demo](docs/product/demo.md) · [Hosted deployment](hosted/README.md)
+<p align="center">
+  <a href="https://sidbhaumik.github.io/postingtrail/"><b>▶ Watch the demo</b></a> · <a href="#try-it-in-one-minute">Try it offline</a> · <a href="#quick-start">Quick start</a> · <a href="docs/product/demo.md">Guided walkthrough</a> · <a href="hosted/README.md">Hosted deployment</a>
+</p>
 
 ## See it work
 
-[![Transaction 360 for a $245 purchase: two postings had the same amount, and a later correction withdrew one of them](docs/product/demo.jpg)](docs/product/demo.mp4)
+<a href="https://sidbhaumik.github.io/postingtrail/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/product/demo.jpg"><img src="docs/product/demo.gif" alt="An analyst opens an unmatched $245 purchase, reviews its timeline and the AI draft, and a separate reviewer approves the case" width="100%"></picture></a>
 
-[Watch the one-minute walkthrough](docs/product/demo.mp4), recorded from the offline demo. It has captions and no sound.
+This preview plays at double speed. [Watch the one-minute video](https://sidbhaumik.github.io/postingtrail/) with captions and playback controls.
 
 ## Did the customer pay twice?
 

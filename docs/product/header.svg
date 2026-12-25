@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-labelledby="t d">
+<title id="t">PostingTrail</title>
+<desc id="d">A $245 purchase has two postings and an ambiguous link. A later correction withdraws one posting, and the purchase matches. Both decisions are kept.</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1a2b"/><stop offset="1" stop-color="#16344a"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#2fd3bd" stop-opacity=".28"/><stop offset="1" stop-color="#2fd3bd" stop-opacity="0"/></radialGradient>
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#9fc3dc" stroke-opacity=".06"/></pattern>
+<clipPath id="card"><rect width="1200" height="400" rx="20"/></clipPath>
+</defs>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;fill:#fff}
+.sub{fill:#c7d3df}.dim{fill:#9fb4c6}
+.before{opacity:0}
+.flow{stroke-dasharray:7 9}
+@media (prefers-reduced-motion:no-preference){
+.flow{animation:flow 1.1s linear infinite}
+.glow{animation:drift 9s ease-in-out infinite alternate}
+.before{animation:before 9s ease-in-out infinite}
+.after{animation:after 9s ease-in-out infinite}
+.second{animation:second 9s ease-in-out infinite}
+.strike{stroke-dasharray:130;animation:strike 9s ease-in-out infinite}
+.halo{transform-box:fill-box;transform-origin:center;animation:halo 2.25s ease-out infinite}
+}
+@keyframes flow{to{stroke-dashoffset:-32}}
+@keyframes drift{to{transform:translate(-160px,40px)}}
+@keyframes before{0%,42%{opacity:1}48%,95%{opacity:0}100%{opacity:1}}
+@keyframes after{0%,44%{opacity:0}52%,94%{opacity:1}100%{opacity:0}}
+@keyframes second{0%,38%{opacity:1}48%,94%{opacity:.42}100%{opacity:1}}
+@keyframes strike{0%,36%{stroke-dashoffset:130}46%,94%{stroke-dashoffset:0}100%{stroke-dashoffset:130}}
+@keyframes halo{0%{transform:scale(.7);opacity:.7}100%{transform:scale(2);opacity:0}}
+</style>
+<g clip-path="url(#card)">
+<rect width="1200" height="400" fill="url(#bg)"/><rect width="1200" height="400" fill="url(#grid)"/>
+<circle class="glow" cx="960" cy="150" r="360" fill="url(#glow)"/>
+
+<g fill="none" stroke="#68ead6" stroke-width="6" stroke-linejoin="round"><path d="M92 105 124 137 92 169 60 137Z"/></g><path d="M92 121 108 137 92 153 76 137Z" fill="#68ead6"/>
+<text x="146" y="160" font-size="66" font-weight="800" letter-spacing="-2">PostingTrail</text>
+<text x="60" y="232" font-size="31" font-weight="600">Did the customer pay twice?</text>
+<text class="sub" x="60" y="276" font-size="25">See the evidence, what changed</text>
+<text class="sub" x="60" y="310" font-size="25">and who approved the answer.</text>
+
+<g fill="none" stroke="#68ead6" stroke-width="3"><path class="flow" d="M770 200C805 200 805 142 846 142"/><g class="second"><path class="flow" d="M770 200C805 200 805 258 846 258" stroke="#ffc46b"/></g></g>
+<circle class="halo" cx="770" cy="200" r="9" fill="#68ead6" opacity="0"/><circle cx="770" cy="200" r="8" fill="#68ead6"/>
+
+<rect x="590" y="154" width="172" height="92" rx="14" fill="#1d3d55" stroke="#45677f"/>
+<text class="dim" x="612" y="187" font-size="20">Cleared</text><text x="612" y="224" font-size="30" font-weight="700">$245.00</text>
+
+<rect x="850" y="96" width="290" height="92" rx="14" fill="#1d3d55" stroke="#45677f"/>
+<text class="dim" x="872" y="129" font-size="20">Posting 1</text><text x="872" y="166" font-size="30" font-weight="700">$245.00</text>
+
+<g class="second" opacity=".42"><rect x="850" y="212" width="290" height="92" rx="14" fill="#1d3d55" stroke="#45677f"/>
+<text class="dim" x="872" y="245" font-size="20">Posting 2</text><text x="872" y="282" font-size="30" font-weight="700">$245.00</text></g>
+<path class="strike" d="M868 272H996" stroke="#ff9d8a" stroke-width="4" stroke-linecap="round"/>
+<text class="after" x="1016" y="280" font-size="20" style="fill:#ffb3a4">withdrawn</text>
+
+<g class="before"><rect x="590" y="326" width="196" height="44" rx="22" fill="#ffe2b3"/><text x="688" y="355" font-size="21" font-weight="700" text-anchor="middle" style="fill:#70420a">Ambiguous link</text><text class="sub" x="804" y="355" font-size="21">Dec 12 · Two possible postings</text></g>
+<g class="after"><rect x="590" y="326" width="130" height="44" rx="22" fill="#a8f0d4"/><text x="655" y="355" font-size="21" font-weight="700" text-anchor="middle" style="fill:#0a4d38">Matched</text><text class="sub" x="738" y="355" font-size="21">Dec 14 · Earlier decision kept</text></g>
+</g>
+</svg>
