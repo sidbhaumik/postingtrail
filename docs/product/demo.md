@@ -26,7 +26,7 @@ Open the sections below in separate tabs. Rehearse the agent once. Keep that res
 | 5–7 min | In [Fraud intelligence](https://reconiq-WORKSPACE_ID.aws.databricksapps.com/#fraud) choose Shared device demo. Change 30 minutes to 10, then disable simulation. | Four authorizations become two inside the window. The device links are simulated. Exact issuer relationships remain. |
 | 7–10 min | Open [Investigation agent](https://reconiq-WORKSPACE_ID.aws.databricksapps.com/#agent) on TXN-104831, Run 01. Use the first objective and run once. Open citations and both judgments. | The assigned procedure governs. If a claim is held, explain why transfer is disabled. Show the source records regardless of the model outcome. |
 | 10–12 min | In [Cases](https://reconiq-WORKSPACE_ID.aws.databricksapps.com/#cases) select Closed, search TXN-104831 and open the history. | Read from oldest to newest. The analyst submitted, the checker returned, the analyst resubmitted, and the checker approved. This is a previously completed case. Today's draft did not cause those events. |
-| 12–14 min | In [Engine 2.0](https://reconiq-WORKSPACE_ID.aws.databricksapps.com/#engine) choose Run 03 and Settlement intelligence. Switch to Fee and ledger breaks. | The simulated statement differs by $5 and GL debits exceed credits by $2. These batch controls are separate from the disputed purchase. |
+| 12–14 min | In [Engine 2.0](https://reconiq-WORKSPACE_ID.aws.databricksapps.com/#engine) choose Run 03 and Settlement intelligence. Switch to Fee and ledger breaks. | The simulated statement differs by $5 and GL debits exceed credits by $2. The $30 refund linked to CLR-104831 is simulated. No customer refund was verified. |
 | 14–15 min | Close with the pilot question. | Which exception type requires the most SQL support? Agree on a sample of resolved cases and baseline measures before discussing savings. |
 
 ## Recovery and repeatability
@@ -73,4 +73,4 @@ If the checker session expires, use the historical audit for continuity and reco
 
 ### Technical rehearsal record
 
-The hosted analyst preflight verified the 108-claim inventory, three replay runs, OPS-206, settlement controls and the closed case history. One Run 01 investigation with simulation off took 4.51 seconds and held the draft for inspection. This is a single observation. The checker session and elapsed presenter time remain unverified.
+See the [two-account rehearsal results](rehearsal.md). Preflight now checks the executive review item, two distinct posting references, batch delivery changes and the closed Run 01 decision history. Reserve the checker session before starting the timer. For external audiences, use a redacted history view or slides because the app displays names and notes.
