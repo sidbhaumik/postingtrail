@@ -14,6 +14,23 @@ from operations import connect
 
 
 class CalibrationTests(unittest.TestCase):
+    def test_readme_scores_match_saved_votes(self):
+        root=Path(__file__).resolve().parent
+        readme=(root.parent/'README.md').read_text()
+        scores=metrics(json.loads((root/'focused.json').read_text()))
+        false_claims=sum(x['target']!='supported' for x in benchmark.BANK)
+        for text in (f"**{scores['baseline_false_support']} of {false_claims}**",
+                     f"**{round(scores['baseline_accuracy']*108)} of 108** ({scores['baseline_accuracy']:.0%})",
+                     f"{scores['before_disputed']} of 108 |"):
+            self.assertIn(text,readme)
+        for name in ('calibration.json','focused.json'):
+            study=metrics(json.loads((root/name).read_text()))
+            self.assertLessEqual(study['accuracy'],study['baseline_accuracy'])
+            self.assertEqual(study['baseline_gate_passed'],0)
+        saved=json.loads((root/'evaluation.json').read_text())
+        self.assertIn(f"{round(saved['retrieval']['first_hit/mean']*12)} of 12, and {round(saved['retrieval']['top_three/mean']*12)} of 12",readme)
+        self.assertIn(f"{round(saved['answers']['guide_cited/mean']*6)} of 6",readme)
+
     def test_deployed_studies(self):
         for study in calibration.snapshots():
             self.assertEqual(len(study['rows']),108)

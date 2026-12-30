@@ -56,6 +56,45 @@ The app opens on the four screens an investigator needs:
 
 Matching rules, executive figures, fraud signals and platform pages are under **More**.
 
+## Why late data is hard
+
+Posting files arrive late, arrive twice and get corrected days later. An answer that was right on Monday can be wrong by Wednesday, and an investigator still has to explain Monday's decision.
+
+- **Order can't be trusted.** An old revision can arrive after a new one. The highest revision wins, whatever order the files arrive in.
+- **History can't be overwritten.** Each result records when it became known and when it was replaced, so you can ask what the team believed at any time.
+- **One late file shouldn't redo everything.** Only the affected purchases are recalculated. A correction that moves a record affects two of them.
+- **Jobs stop halfway.** A file is marked processed only after its results are saved, so a retry can't skip it or count it twice.
+
+[How the pipeline works](corrections/README.md)
+
+## What's proven
+
+| Question | Result | Evidence |
+| --- | --- | --- |
+| Do the SQL matching rules agree with a separate Python engine? | Yes, on 3,000 random purchases covering all 15 outcomes | [Test](corrections/tests/test_rules.py) |
+| Does arrival order change the answer? | No. Shuffled, repeated, moved and withdrawn records reach the same result | [Test](corrections/tests/test_order.py) |
+| Does a stopped run recover? | Yes, from four different stopping points, with the right history | [Test](corrections/tests/test_retry.py) |
+| How much does one late posting recalculate? | 1 of 108,000 purchases, on local Spark. The run still scans the tables | [Scale check](corrections/README.md#scale-check) |
+| Does it run on Databricks? | Yes. All five story files were processed, and the results matched a full rebuild | [Run details](corrections/README.md#run-it-on-databricks) |
+
+The first three run on every push. All data is synthetic, and the correction pipeline hasn't been run at large volume on Databricks.
+
+## How good is the AI?
+
+The agent drafts an explanation with citations. Two models then judge whether the evidence supports each claim. If they disagree, the draft is held for a person.
+
+| Check | Result |
+| --- | --- |
+| False or unsupported claims that both judges approved | **0 of 72** |
+| Claims where both judges gave the right verdict | **94 of 108** (87%) |
+| Claims where the judges disagreed | 10 of 108 |
+| Right policy ranked first, or in the top three | 10 of 12, and 12 of 12 |
+| Answers that cited the expected policy | 6 of 6 |
+
+**What this doesn't show.** The questions and claims are synthetic, and no outside expert has checked the expected answers. The judge results score the judges, not the agent's own drafts. The project's release check requires all 108 verdicts to be right, so the judges **don't pass it yet**. Two rewrites of their instructions didn't raise the score.
+
+[Saved votes](prototype/focused.json) · [How judging works](hosted/README.md#semantic-groundedness) · [Judge calibration](hosted/README.md#judge-calibration)
+
 ## Quick start
 
 | Your goal | Start here |
