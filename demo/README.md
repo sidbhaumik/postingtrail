@@ -44,10 +44,20 @@ python3 demo/record.py --profile YOUR_PROFILE --warehouse YOUR_WAREHOUSE_ID
 
 Responses that still match are kept. Add `--fresh` to replace them all.
 
+## Browser version
+
+[The hosted version](https://sidbhaumik.github.io/postingtrail/app/) is this same demo as static files. It loads Python for the browser ([Pyodide](https://pyodide.org)) from a public CDN, about 6 MB, then runs everything in the page. There is no server.
+
+```sh
+python3 demo/web/build.py OUTPUT_FOLDER
+```
+
+The published copy lives in the [website repository](https://github.com/sidbhaumik/sidbhaumik.github.io/tree/main/postingtrail/app). It doesn't update by itself, so rebuild and publish it after changing the demo.
+
 ## Test
 
 ```sh
-cd demo && python3 -m unittest test_demo
+cd demo && python3 -m unittest test_demo test_web
 ```
 
 The tests block other network connections and subprocesses, and check the saved data for email addresses, links and tokens.

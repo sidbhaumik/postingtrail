@@ -129,6 +129,23 @@ class Demo:
         return result
 
 
+def answer(demo, name, body):
+    """Returns the HTTP status and reply. The local server and the browser version share this."""
+    try:
+        return 200, demo.action(name, body)
+    except LookupError as exc:  # Includes KeyError, for a missing field.
+        return 404, dict(error=str(exc))
+    except PermissionError as exc:
+        return 403, dict(error=str(exc))
+    except Conflict as exc:
+        return 409, dict(error=str(exc))
+    except (ValueError, TypeError) as exc:
+        return 400, dict(error=str(exc))
+    except Missing as exc:
+        print(f'No saved response for {exc}. Run demo/record.py again.', flush=True)
+        return 500, dict(error='Saved data is out of date.')
+
+
 def page():
     html = (ROOT / 'prototype/index.html').read_text()
     for old, new in [('<script src="governance.js"></script><script src="archive.js"></script>',
@@ -165,19 +182,8 @@ def handler(demo, port):
             self.wfile.write(data)
 
         def run(self, body):
-            try:
-                self.send(demo.action(self.path.removeprefix('/api/'), body))
-            except LookupError as exc:  # Includes KeyError, for a missing field.
-                self.send(dict(error=str(exc)), status=404)
-            except PermissionError as exc:
-                self.send(dict(error=str(exc)), status=403)
-            except Conflict as exc:
-                self.send(dict(error=str(exc)), status=409)
-            except (ValueError, TypeError) as exc:
-                self.send(dict(error=str(exc)), status=400)
-            except Missing as exc:
-                print(f'No saved response for {exc}. Run demo/record.py again.', flush=True)
-                self.send(dict(error='Saved data is out of date.'), status=500)
+            status, result = answer(demo, self.path.removeprefix('/api/'), body)
+            self.send(result, status=status)
 
         def do_GET(self):
             if self.headers.get('Host') not in hosts:

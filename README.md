@@ -10,7 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://sidbhaumik.github.io/postingtrail/"><b>▶ Watch the demo</b></a> · <a href="#try-it-in-one-minute">Try it offline</a> · <a href="#quick-start">Quick start</a> · <a href="docs/product/demo.md">Guided walkthrough</a> · <a href="hosted/README.md">Hosted deployment</a>
+  <a href="https://sidbhaumik.github.io/postingtrail/app/"><img src="docs/product/try.svg" alt="Try it in your browser" height="52"></a><br>
+  <sub>Nothing to install. Synthetic data only.</sub>
+</p>
+
+<p align="center">
+  <a href="https://sidbhaumik.github.io/postingtrail/"><b>▶ Watch the demo</b></a> · <a href="#run-it-on-your-computer">Run it offline</a> · <a href="#quick-start">Quick start</a> · <a href="docs/product/demo.md">Guided walkthrough</a> · <a href="hosted/README.md">Hosted deployment</a>
 </p>
 
 ## See it work
@@ -30,6 +35,10 @@ A $245 purchase clears once at Summit Outfitters. Two posting records each show 
 > **Demo release · Synthetic data only.** PostingTrail does not move money or confirm customer impact.
 
 ## Try it in one minute
+
+**[Open PostingTrail in your browser](https://sidbhaumik.github.io/postingtrail/app/)** and follow the $245 purchase from the evidence to an independent approval. The app's own Python code runs inside the page on saved Databricks results. Your changes stay in that tab and disappear when you reload.
+
+### Run it on your computer
 
 No Databricks account, API key or packages needed. You need Git and Python 3.11 or later.
 
@@ -51,7 +60,7 @@ Matching rules, executive figures, fraud signals and platform pages are under **
 
 | Your goal | Start here |
 | --- | --- |
-| Try the app without Databricks | Run the [offline demo](#try-it-in-one-minute). |
+| Try the app without Databricks | [Open it in your browser](https://sidbhaumik.github.io/postingtrail/app/), or run the [offline demo](#run-it-on-your-computer). |
 | Explore without installing anything | Read the [demo walkthrough](docs/product/demo.md) and [two-account rehearsal](docs/product/rehearsal.md). |
 | Run tests without Databricks | Clone the repository below, then jump to [developer checks](#developer-checks). |
 | Investigate synthetic transactions locally | Follow steps 1–3. The web server runs on your machine and reads data from Databricks. |

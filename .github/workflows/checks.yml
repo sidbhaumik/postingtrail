@@ -43,8 +43,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: node --check demo/demo.js
-      - run: python -m unittest test_demo
+      - run: node --check demo/demo.js && node --check demo/web/web.js
+      - run: python -m unittest test_demo test_web
         working-directory: demo
   corrections:
     runs-on: ubuntu-latest
