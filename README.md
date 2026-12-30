@@ -38,6 +38,8 @@ A $245 purchase clears once at Summit Outfitters. Two posting records each show 
 
 **[Open PostingTrail in your browser](https://sidbhaumik.github.io/postingtrail/app/)** and follow the $245 purchase from the evidence to an independent approval. The app's own Python code runs inside the page on saved Databricks results. Your changes stay in that tab and disappear when you reload.
 
+**Browsers:** tested in Chrome and Edge, and in WebKit, the engine Safari uses. Firefox hasn't been tested. If the demo doesn't start, [watch the video](https://sidbhaumik.github.io/postingtrail/) or run it on your computer.
+
 ### Run it on your computer
 
 No Databricks account, API key or packages needed. You need Git and Python 3.11 or later.
